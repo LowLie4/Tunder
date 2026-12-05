@@ -2,7 +2,7 @@
 // Solo usan fetch, así que funcionan en Deno y se pueden probar en Node con un fetch falso.
 
 export const MODELO_GROQ = "openai/gpt-oss-120b";
-export const MODELO_GEMINI = "gemini-2.5-flash";
+export const MODELO_GEMINI = "gemini-3.5-flash-lite";
 
 export class ErrorIA extends Error {
   constructor(mensaje, { proveedor, estado = 0 } = {}) {

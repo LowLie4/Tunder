@@ -8,7 +8,7 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
 
 - **Frontend estático** (HTML + JS con módulos ES, sin compilar), publicado en GitHub Pages.
 - **Edge Function de Supabase** `cita`: proxy seguro hacia la IA. Las claves solo viven ahí como secretos.
-- **IA gratuita**: Groq (`openai/gpt-oss-120b`) como principal y Google Gemini (`gemini-2.5-flash`) como reserva si el primero falla o se queda sin cupo.
+- **IA gratuita**: Groq (`openai/gpt-oss-120b`) como principal y Google Gemini (`gemini-3.5-flash-lite`) como reserva si el primero falla o se queda sin cupo.
 - La ficha secreta del personaje se guarda en la base de datos; el navegador solo ve nombre, edad, profesión, ciudad y su frase de presentación.
 
 ### Acciones de la función

@@ -1,7 +1,14 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 export const CHANGELOG = [
+  {
+    version: "0.1.1",
+    fecha: "2026-12-05",
+    cambios: [
+      "Gemini: el modelo por defecto pasa a gemini-3.5-flash-lite (gemini-2.5-flash ya no está disponible para cuentas nuevas).",
+    ],
+  },
   {
     version: "0.1.0",
     fecha: "2026-12-05",
