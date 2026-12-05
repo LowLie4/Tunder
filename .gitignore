@@ -8,3 +8,6 @@ supabase/.temp/
 supabase/.branches/
 node_modules/
 .DS_Store
+
+# Paquetes generados para pruebas
+*.zip
