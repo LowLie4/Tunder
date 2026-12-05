@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Primera Cita</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29S3 20.5 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20.5 16 29 16 29z' fill='%23ff5a78'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<main class="app">
+
+  <!-- Inicio -->
+  <section id="p-inicio" class="pantalla activa">
+    <div class="tarjeta">
+      <h1>Primera Cita</h1>
+      <p class="sub">Chatea con alguien que no conoces y consigue una cita antes de que se acabe el tiempo.</p>
+      <label for="nombre">Tu nombre</label>
+      <input id="nombre" type="text" maxlength="24" placeholder="¿Cómo te llamas?" autocomplete="nickname">
+      <label>Quieres quedar con…</label>
+      <div class="opciones" data-grupo="genero">
+        <button data-valor="chica">Una chica</button>
+        <button data-valor="chico">Un chico</button>
+        <button data-valor="sorpresa" class="sel">Sorpresa</button>
+      </div>
+      <label>Tono</label>
+      <div class="opciones" data-grupo="tono">
+        <button data-valor="suave">Suave</button>
+        <button data-valor="picante" class="sel">Picante</button>
+      </div>
+      <label>Tiempo</label>
+      <div class="opciones" data-grupo="minutos">
+        <button data-valor="3">3 min</button>
+        <button data-valor="5" class="sel">5 min</button>
+        <button data-valor="10">10 min</button>
+      </div>
+      <button id="empezar" class="boton">Empezar la cita</button>
+      <p id="error-inicio" class="error"></p>
+    </div>
+    <p class="version" id="version"></p>
+  </section>
+
+  <!-- Chat -->
+  <section id="p-chat" class="pantalla">
+    <div class="tarjeta cabecera">
+      <div class="cara" id="cara">🙂</div>
+      <div>
+        <div class="nombre" id="p-nombre"></div>
+        <div class="datos" id="p-datos"></div>
+      </div>
+      <div class="reloj" id="reloj">5:00</div>
+    </div>
+    <div class="tarjeta mensajes" id="mensajes" aria-live="polite"></div>
+    <div class="tarjeta" style="padding:0">
+      <div class="barra">
+        <input id="texto" type="text" maxlength="300" placeholder="Escribe algo…" autocomplete="off" enterkeyhint="send">
+        <button id="enviar" aria-label="Enviar">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>
+        </button>
+      </div>
+      <div class="contador" id="contador">0/300</div>
+    </div>
+    <button id="terminar" class="boton sec" style="margin-top:0">Terminar ya</button>
+  </section>
+
+  <!-- Pensando -->
+  <section id="p-pensando" class="pantalla">
+    <div class="tarjeta pensando">
+      <div class="cara">🤔</div>
+      <p id="pensando-texto">Está pensando…</p>
+    </div>
+  </section>
+
+  <!-- Revelación -->
+  <section id="p-final" class="pantalla">
+    <div class="tarjeta revelacion">
+      <div class="veredicto" id="veredicto"></div>
+      <p class="final" id="mensaje-final"></p>
+      <div class="punt" id="puntuacion"></div>
+      <p><strong>Lo mejor:</strong> <span id="lo-mejor"></span></p>
+      <p><strong>Lo peor:</strong> <span id="lo-peor"></span></p>
+      <h2>La ficha secreta</h2>
+      <dl class="ficha" id="ficha"></dl>
+      <button id="otra" class="boton">Otra cita</button>
+    </div>
+  </section>
+
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

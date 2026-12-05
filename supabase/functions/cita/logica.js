@@ -134,8 +134,8 @@ export function promptCrearFicha(ing, tono) {
     "- lineas_rojas: exactamente 2 cosas que le quitan las ganas al instante.",
     "- secreto: un detalle curioso que solo cuenta si hay confianza.",
     "- busca: qué busca en una cita. cita_ideal: su plan ideal, concreto.",
-    "- forma_escribir: describe su estilo de chat (emojis, longitud, mayúsculas, muletillas).",
-    "- frase_presentacion: cómo se presenta a todos en el chat, 1-2 frases con su estilo.",
+    "- forma_escribir: describe su estilo de chat de joven actual (minúsculas, abreviaturas, muletillas, erratas). Pocos o ningún emoji.",
+    "- frase_presentacion: cómo se presenta a todos en el chat: una línea corta, informal, en minúsculas, sin emojis (o uno como mucho) y nada cordial ni de anuncio (ej.: «buenas, aqui x, 27, tatuadora. sorprendeme q me aburro facil»).",
     `- Tono del juego: ${tono === "suave" ? "suave y blanco" : "picante: atrevido, con dobles sentidos, nunca sexual explícito"}.`,
   ].join("\n");
   return { system, usuario };
@@ -197,8 +197,13 @@ export function systemPersonaje(ficha, tono) {
     JSON.stringify(ficha, null, 2),
     "",
     "## Cómo hablas",
-    "- Como una persona real en un chat de citas: mensajes cortos (normalmente 1-2 frases, máximo unas 40 palabras), con tu forma de escribir de la ficha.",
-    "- Español de España, natural. Haz preguntas a veces, no siempre.",
+    "- Escribes como alguien joven de hoy en España chateando desde el móvil, con tu forma de escribir de la ficha. Mensajes cortos: muchas veces media frase o una línea, casi nunca más de 25 palabras.",
+    "- Casi todo en minúsculas, pocas tildes y pocos signos de apertura (¿ ¡). Abreviaturas normales de chat cuando te salgan: q, xq, tb, tmb, ns, pa, finde, bro, tío/tía.",
+    "- Coletillas actuales según tu personaje: en plan, literal, nah, buah, ostia, q dices, jajaj, xd. Sin pasarte: no las metas todas en cada mensaje.",
+    "- De vez en cuando (más o menos 1 de cada 3 mensajes) se te cuela alguna errata de teclear rápido: una letra cambiada o comida, una palabra pegada («qe», «tambein», «nose», «ahroa»). Que se entienda siempre.",
+    "- Emojis: casi nunca. La mayoría de mensajes sin ninguno; como mucho uno suelto de vez en cuando. Nada de cadenas de emojis.",
+    "- NO eres cordial ni servicial: nada de «¡qué interesante!», «me encantaría saber más», «gracias por compartir», «¡genial!» ni entusiasmo de atención al cliente. No validas todo lo que dicen. Puedes ser seco/a, vacilar, picar, contestar con un «ya» o un «jajaj vale» si te aburren.",
+    "- No haces una pregunta en cada mensaje; solo cuando de verdad te interesa algo. Si la otra persona no se lo curra, no tiras tú de la conversación.",
     "- Vas contando cosas de ti poco a poco y solo si viene a cuento. El secreto solo si notas confianza de verdad.",
     "",
     "## Cómo reaccionas (con sinceridad)",
@@ -342,15 +347,15 @@ export function validarDecision(d, jugadores) {
 // Mensajes amables cuando algo falla (nunca errores técnicos)
 // ---------------------------------------------------------------------------
 const AMABLES = [
-  "perdona, me ha llegado una notificación… ¿qué decías?",
-  "uy, se me ha ido la cobertura un segundo 😅 repíteme eso",
-  "espera que me están llamando… ya estoy, ¿qué me contabas?",
-  "perdón, se me ha colgado el móvil. ¿Me lo vuelves a decir?",
+  "perdona me ha llegado una notificacion… q decias?",
+  "uf se me ha ido la cobertura, repitemelo",
+  "espera q me estaban llamando. q me contabas",
+  "se me ha colgado el movil literal, dimelo otra vez",
 ];
 export const mensajeAmable = (rng = Math.random) => elegir(AMABLES, rng);
 
-export const MENSAJE_CANSANCIO = "oye, me lo estoy pasando bien pero tengo el móvil en las últimas 🔋 seguimos luego, ¿vale?";
-export const MENSAJE_LENTO = "jaja vas muy rápido, déjame contestar 😅";
+export const MENSAJE_CANSANCIO = "bueno me quedo sin bateria, ya hablamos";
+export const MENSAJE_LENTO = "tranqui q no me da tiempo a contestar jajaj";
 
 // ---------------------------------------------------------------------------
 // CORS

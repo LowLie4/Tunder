@@ -56,3 +56,13 @@ test("la cola acumula mensajes mientras el personaje escribe", () => {
   c.terminar();
   assert.deepEqual(c.tomarLote(), ["b", "c"]);
 });
+
+test("reloj y minutos", async () => {
+  const { formatearReloj, normalizarMinutos } = await import("../js/game.js");
+  assert.equal(formatearReloj(300000), "5:00");
+  assert.equal(formatearReloj(61001), "1:02");
+  assert.equal(formatearReloj(-5), "0:00");
+  assert.equal(normalizarMinutos(1), 3);
+  assert.equal(normalizarMinutos(20), 10);
+  assert.equal(normalizarMinutos("x"), 5);
+});

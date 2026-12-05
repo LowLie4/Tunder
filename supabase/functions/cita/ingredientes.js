@@ -32,14 +32,14 @@ export const HUMORES = [
 ];
 
 export const ESTILOS_ESCRITURA = [
-  "muchos emojis y mensajes cortos",
-  "sin emojis, frases cortas y secas",
-  "todo en minúsculas y sin puntos",
-  "mensajes largos y con muchas preguntas",
-  "usa MAYÚSCULAS cuando se emociona",
-  "muletillas tipo 'en plan', 'literal', 'o sea'",
-  "escribe con jajaja muy largos y alguna falta",
-  "formal y educado/a, casi anticuado/a",
+  "todo en minúsculas, sin puntos y mensajes de 3-6 palabras",
+  "seco/a y cortante, contesta con monosílabos si no le interesa",
+  "abrevia muchísimo (q, xq, tb, ns) y se come letras",
+  "manda varias líneas cortas seguidas en vez de una larga",
+  "usa MAYÚSCULAS cuando algo le flipa y si no, minúsculas",
+  "muletillas tipo 'en plan', 'literal', 'o sea', 'bro'",
+  "jajaj y xd por todas partes, erratas frecuentes",
+  "irónico/a, casi todo lo dice con retintín y sin emojis",
 ];
 
 export const RASGOS = [

@@ -1,0 +1,74 @@
+/* Primera Cita — estilos (versión de un jugador, fase 1) */
+:root {
+  --fondo: linear-gradient(160deg, #ffb38a 0%, #ff7a8a 45%, #8a6cff 100%);
+  --tarjeta: #ffffffee;
+  --rosa: #ff5a78;
+  --texto: #2b2235;
+  --suave: #8a7f95;
+  --burbuja-el: #f1ecf6;
+  --radio: 22px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--texto); background: var(--fondo); background-attachment: fixed;
+  display: flex; justify-content: center;
+}
+.app { width: 100%; max-width: 560px; height: 100dvh; display: flex; flex-direction: column; padding: 12px; gap: 10px; }
+.pantalla { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 10px; }
+.pantalla.activa { display: flex; }
+.tarjeta { background: var(--tarjeta); border-radius: var(--radio); padding: 18px; box-shadow: 0 8px 30px #0002; }
+h1 { margin: 0 0 4px; font-size: 32px; }
+h2 { margin: 0 0 8px; }
+.sub { color: var(--suave); margin: 0 0 16px; }
+label { display: block; font-weight: 600; margin: 14px 0 6px; }
+input, select, button { font: inherit; font-size: 17px; }
+input[type=text] { width: 100%; padding: 12px 14px; border-radius: 14px; border: 2px solid #e6dff0; outline: none; }
+input[type=text]:focus { border-color: var(--rosa); }
+.opciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.opciones button { flex: 1; padding: 10px; border-radius: 14px; border: 2px solid #e6dff0; background: #fff; cursor: pointer; }
+.opciones button.sel { border-color: var(--rosa); background: #ffe8ee; font-weight: 600; }
+.boton { width: 100%; margin-top: 18px; padding: 14px; border: none; border-radius: 16px; background: var(--rosa); color: #fff; font-weight: 700; cursor: pointer; }
+.boton:disabled { opacity: .5; cursor: default; }
+.boton.sec { background: #fff; color: var(--rosa); border: 2px solid var(--rosa); }
+.error { color: #c0203f; min-height: 1.2em; margin: 8px 0 0; }
+
+/* Cabecera del chat */
+.cabecera { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.cara { width: 52px; height: 52px; border-radius: 50%; background: #ffe8ee; display: grid; place-items: center; font-size: 30px; transition: transform .3s; }
+.cara.cambia { transform: scale(1.2); }
+.cabecera .nombre { font-weight: 700; font-size: 18px; }
+.cabecera .datos { color: var(--suave); font-size: 14px; }
+.reloj { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; padding: 6px 10px; border-radius: 12px; background: #f1ecf6; }
+.reloj.aviso { background: #ffe0e6; color: #c0203f; animation: latir 1s infinite; }
+@keyframes latir { 50% { transform: scale(1.08); } }
+
+/* Mensajes */
+.mensajes { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding: 14px; }
+.m { max-width: 80%; padding: 10px 14px; border-radius: 20px; line-height: 1.35; white-space: pre-wrap; word-wrap: break-word; animation: entrar .2s ease-out; }
+.m.yo { align-self: flex-end; background: var(--rosa); color: #fff; border-bottom-right-radius: 6px; }
+.m.el { align-self: flex-start; background: var(--burbuja-el); border-bottom-left-radius: 6px; }
+.m.info { align-self: center; background: none; color: var(--suave); font-size: 14px; text-align: center; }
+.escribiendo span { display: inline-block; width: 7px; height: 7px; margin: 0 2px; border-radius: 50%; background: var(--suave); animation: punto 1.2s infinite; }
+.escribiendo span:nth-child(2) { animation-delay: .2s; }
+.escribiendo span:nth-child(3) { animation-delay: .4s; }
+@keyframes punto { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-4px); } }
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
+
+.barra { display: flex; gap: 8px; padding: 10px; }
+.barra input { flex: 1; }
+.barra button { border: none; border-radius: 50%; width: 50px; height: 50px; background: var(--rosa); color: #fff; cursor: pointer; display: grid; place-items: center; }
+.barra button:disabled { opacity: .5; }
+.contador { font-size: 12px; color: var(--suave); text-align: right; padding: 0 16px 6px; }
+
+/* Revelación */
+.revelacion { overflow-y: auto; }
+.veredicto { font-size: 26px; font-weight: 800; text-align: center; margin: 6px 0 12px; }
+.final { font-size: 18px; background: var(--burbuja-el); border-radius: 18px; padding: 14px; }
+.punt { font-size: 44px; font-weight: 800; color: var(--rosa); text-align: center; }
+.ficha dt { font-weight: 700; margin-top: 8px; }
+.ficha dd { margin: 2px 0 0; color: #4b4257; }
+.pensando { text-align: center; font-size: 20px; padding: 40px 10px; }
+.pensando .cara { margin: 0 auto 16px; width: 90px; height: 90px; font-size: 52px; animation: latir 1.4s infinite; }
+.version { text-align: center; color: #fffc; font-size: 12px; }

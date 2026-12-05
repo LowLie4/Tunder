@@ -2,7 +2,9 @@
 
 Juego de navegador multijugador: varios jugadores chatean **cada uno por separado** con el mismo personaje controlado por una IA e intentan convencerle para tener una cita. Cuando se acaba el tiempo, el personaje lee todas las conversaciones y decide con quién se va (o con nadie) y explica por qué.
 
-> Estado: **fase 1** (servidor de IA + tablas). El multijugador, el avatar 3D y la interfaz llegan en las siguientes fases.
+> Estado: **fase 1** — servidor de IA, tablas y una versión jugable para **un jugador**. El multijugador y el avatar 3D llegan en las siguientes fases.
+>
+> Jugar: <https://lowlie4.github.io/Tunder/>
 
 ## Cómo funciona
 
@@ -40,7 +42,20 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
    supabase functions deploy cita --no-verify-jwt
    ```
    Variables opcionales: `MODELO_GROQ`, `MODELO_GEMINI`, `LIMITE_DIARIO`, `ORIGENES_PERMITIDOS` (separados por comas).
-4. **Cliente**: pon la URL de tu función en `js/config.js`.
+4. **Cliente**: pon la URL de tu función en `js/config.js` (la URL usa el *slug* de la función, el que aparece en la dirección del panel de Supabase).
+5. **GitHub Pages**: en el repositorio, *Settings → Pages → Build and deployment → Source: Deploy from a branch*, rama `main`, carpeta `/ (root)`. En un par de minutos estará en `https://lowlie4.github.io/Tunder/`.
+
+### Probar en local
+
+```bash
+python3 -m http.server 8000
+```
+
+y abre <http://localhost:8000/>.
+
+### Editor web de Supabase
+
+Si despliegas la función pegándola en el editor web (sin CLI), usa el archivo único `pruebas/cita-un-archivo.ts`, que se genera a partir de `supabase/functions/cita/`.
 
 ## Tests
 
@@ -51,7 +66,9 @@ node --test tests/*.test.mjs
 ## Estructura
 
 ```
-js/            cliente (config, api, reglas puras, versión)
+index.html     juego (versión de un jugador)
+css/           estilos
+js/            cliente (main, config, api, reglas puras, versión)
 supabase/      Edge Function «cita» y migraciones SQL
 tests/         tests de la lógica pura
 pruebas/       páginas de prueba locales (no se suben al repositorio)

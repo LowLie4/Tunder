@@ -125,3 +125,10 @@ test("origenPermitido", () => {
   assert.equal(origenPermitido("https://malo.example"), false);
   assert.equal(origenPermitido(null), false);
 });
+
+test("el estilo del personaje pide chat joven, erratas, pocos emojis y nada cordial", () => {
+  const s = systemPersonaje(validarFicha(fichaIA), "picante");
+  assert.match(s, /errata/);
+  assert.match(s, /Emojis: casi nunca/);
+  assert.match(s, /NO eres cordial/);
+});

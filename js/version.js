@@ -1,7 +1,16 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.1.1";
+export const VERSION = "0.2.0";
 
 export const CHANGELOG = [
+  {
+    version: "0.2.0",
+    fecha: "2026-12-05",
+    cambios: [
+      "Página jugable para un jugador (index.html) lista para GitHub Pages: inicio, chat con reloj y revelación con la ficha secreta.",
+      "El personaje habla como alguien joven de hoy: minúsculas, abreviaturas, alguna errata, casi sin emojis y nada cordial.",
+      "La cara del personaje cambia según su emoción (provisional hasta el avatar 3D).",
+    ],
+  },
   {
     version: "0.1.1",
     fecha: "2026-12-05",

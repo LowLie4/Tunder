@@ -60,3 +60,20 @@ export function crearCola() {
     get pendientes() { return pendientes.length; },
   };
 }
+
+/** Formatea los ms que quedan como m:ss (nunca negativo). */
+export function formatearReloj(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Minutos de chat permitidos: de 3 a 10, por defecto 5. */
+export function normalizarMinutos(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(10, Math.max(3, n)) : 5;
+}
+
+/** Cara provisional para cada emoción (hasta que llegue el avatar 3D). */
+export const CARAS = {
+  feliz: "😊", risa: "😂", sonrojo: "😳", neutral: "🙂", aburrido: "😑", molesto: "😠", sorpresa: "😮",
+};
