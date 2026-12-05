@@ -1,0 +1,10 @@
+# Páginas y scripts de prueba locales (no se suben)
+pruebas/
+
+# Secretos y ficheros locales
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/
+node_modules/
+.DS_Store

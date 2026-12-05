@@ -1,0 +1,127 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  sortearIngredientes, validarFicha, datosPublicos, systemPersonaje, mensajesChat,
+  validarRespuesta, pausaEscribiendo, validarEntradaResponder, promptDecision,
+  validarDecision, origenPermitido, LIMITES, NADIE,
+} from "../supabase/functions/cita/logica.js";
+
+const semilla = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+
+const fichaIA = {
+  nombre: "Lucía", edad: 28, genero: "chica", ciudad: "Cádiz", profesion: "panadera",
+  aficiones: ["surf", "karaoke", "cerámica"], gustos: ["el pan de masa madre"], odia: ["el reggaeton"],
+  humor: "irónico", forma_escribir: "minúsculas", valores: ["lealtad"],
+  lineas_rojas: ["la mala educación con camareros", "hablar de criptomonedas"],
+  secreto: "ganó un concurso de karaoke", busca: "risas", cita_ideal: "atardecer en la playa",
+  frase_presentacion: "hola! soy lucía 🌊", ambiente: "playa",
+};
+
+test("sortearIngredientes respeta género y edad adulta", () => {
+  for (let i = 1; i < 200; i++) {
+    const ing = sortearIngredientes(i % 3 === 0 ? "chico" : i % 3 === 1 ? "chica" : "sorpresa", semilla(i));
+    assert.ok(ing.edad >= 21 && ing.edad <= 35);
+    assert.ok(["chico", "chica"].includes(ing.genero));
+    assert.equal(new Set(ing.aficiones).size, 3);
+  }
+  assert.equal(sortearIngredientes("chico", semilla(5)).genero, "chico");
+});
+
+test("validarFicha normaliza y fuerza la edad entre 21 y 35", () => {
+  const f = validarFicha({ ...fichaIA, edad: 17 }, { edad: 25 });
+  assert.equal(f.edad, 21);
+  assert.equal(validarFicha({ ...fichaIA, edad: 50 }).edad, 35);
+  assert.equal(validarFicha({ ...fichaIA, ambiente: "luna" }, { ambiente: "parque" }).ambiente, "parque");
+  assert.throws(() => validarFicha({ ...fichaIA, lineas_rojas: ["solo una"] }));
+  assert.throws(() => validarFicha({ ...fichaIA, nombre: "" }));
+  assert.throws(() => validarFicha(null));
+});
+
+test("datosPublicos no filtra secretos", () => {
+  const p = datosPublicos(validarFicha(fichaIA));
+  for (const c of ["secreto", "lineas_rojas", "odia", "gustos", "busca"]) assert.equal(p[c], undefined);
+  assert.equal(p.nombre, "Lucía");
+});
+
+test("systemPersonaje es estable y no depende del jugador", () => {
+  const f = validarFicha(fichaIA);
+  assert.equal(systemPersonaje(f, "picante"), systemPersonaje(f, "picante"));
+  assert.match(systemPersonaje(f, "picante"), /PICANTE/);
+  assert.match(systemPersonaje(f, "suave"), /SUAVE/);
+  assert.match(systemPersonaje(f, "picante"), /NUNCA contenido sexual explícito/);
+});
+
+test("mensajesChat une mensajes seguidos y empieza por user", () => {
+  const m = mensajesChat([
+    { rol: "jugador", texto: "hola" }, { rol: "jugador", texto: "qué tal" },
+    { rol: "personaje", texto: "bien!" }, { rol: "jugador", texto: "guay" },
+  ], "Ana");
+  assert.equal(m[0].role, "user");
+  assert.match(m[0].content, /Ana/);
+  assert.match(m[0].content, /hola\nqué tal/);
+  assert.deepEqual(m.map((x) => x.role), ["user", "assistant", "user"]);
+});
+
+test("validarRespuesta limita emoción e interés", () => {
+  assert.deepEqual(validarRespuesta({ texto: "hey", emocion: "risa", interes: 150 }), { texto: "hey", emocion: "risa", interes: 100 });
+  assert.equal(validarRespuesta({ texto: "x", emocion: "euforia", interes: -3 }).emocion, "neutral");
+  assert.equal(validarRespuesta({ texto: "x", emocion: "feliz", interes: -3 }).interes, 0);
+  assert.throws(() => validarRespuesta({ texto: "", emocion: "feliz", interes: 1 }));
+});
+
+test("pausaEscribiendo crece con la longitud y tiene límites", () => {
+  assert.equal(pausaEscribiendo(""), 1200);
+  assert.ok(pausaEscribiendo("a".repeat(60)) > pausaEscribiendo("a".repeat(10)));
+  assert.equal(pausaEscribiendo("a".repeat(5000)), 6000);
+});
+
+test("validarEntradaResponder", () => {
+  const base = { session_id: "123e4567-e89b-42d3-a456-426614174000", player_id: "j_abc123", nombre: "Ana" };
+  assert.equal(validarEntradaResponder({ ...base, mensajes: ["hola"] }).ok, true);
+  assert.equal(validarEntradaResponder({ ...base, mensaje: "hola" }).ok, true);
+  assert.equal(validarEntradaResponder({ ...base, mensajes: ["x".repeat(LIMITES.LONGITUD_MENSAJE + 1)] }).ok, false);
+  assert.equal(validarEntradaResponder({ ...base, mensajes: Array(7).fill("hola") }).ok, false);
+  assert.equal(validarEntradaResponder({ ...base, session_id: "abc", mensajes: ["hola"] }).ok, false);
+  assert.equal(validarEntradaResponder({ ...base, player_id: "<script>", mensajes: ["hola"] }).ok, false);
+  assert.equal(validarEntradaResponder({ ...base, mensajes: ["  "] }).ok, false);
+});
+
+const jugadores = [
+  { player_id: "j_aaaa", nombre: "Ana", historial: [{ rol: "jugador", texto: "hola" }, { rol: "personaje", texto: "hey" }] },
+  { player_id: "j_bbbb", nombre: "Bea", historial: [{ rol: "jugador", texto: "me encanta el reggaeton" }] },
+  { player_id: "j_cccc", nombre: "Carl", historial: [] },
+];
+
+test("promptDecision incluye todas las conversaciones", () => {
+  const { usuario } = promptDecision(validarFicha(fichaIA), "picante", jugadores);
+  assert.match(usuario, /j_aaaa/);
+  assert.match(usuario, /reggaeton/);
+  assert.match(usuario, /no escribió nada/);
+});
+
+test("validarDecision completa valoraciones y corrige el elegido", () => {
+  const d = validarDecision({
+    elegido: "j_bbbb", mensaje_final: "me voy con Bea",
+    valoraciones: [{ player_id: "j_bbbb", puntuacion: 120, lo_mejor: "a", lo_peor: "b" }, { player_id: "intruso", puntuacion: 99, lo_mejor: "", lo_peor: "" }],
+  }, jugadores);
+  assert.equal(d.elegido, "j_bbbb");
+  assert.equal(d.valoraciones.length, 3);
+  assert.equal(d.valoraciones[1].puntuacion, 100);
+  assert.equal(d.valoraciones[2].puntuacion, 0);
+
+  // Quien no escribió no puede ganar → gana la mejor puntuación
+  const d2 = validarDecision({
+    elegido: "j_cccc", mensaje_final: "x",
+    valoraciones: [{ player_id: "j_aaaa", puntuacion: 80, lo_mejor: "", lo_peor: "" }, { player_id: "j_bbbb", puntuacion: 20, lo_mejor: "", lo_peor: "" }],
+  }, jugadores);
+  assert.equal(d2.elegido, "j_aaaa");
+
+  assert.equal(validarDecision({ elegido: NADIE, mensaje_final: "me voy con mi gato", valoraciones: [] }, jugadores).elegido, NADIE);
+  assert.throws(() => validarDecision({ elegido: "j_aaaa", mensaje_final: "" }, jugadores));
+});
+
+test("origenPermitido", () => {
+  assert.equal(origenPermitido("https://lowlie4.github.io"), true);
+  assert.equal(origenPermitido("https://malo.example"), false);
+  assert.equal(origenPermitido(null), false);
+});

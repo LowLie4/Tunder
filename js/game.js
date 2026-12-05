@@ -1,0 +1,62 @@
+// Reglas puras del juego (sin DOM ni red), probadas con node --test.
+
+export const LONGITUD_MENSAJE = 300;
+export const CADENCIA_MS = 2000; // 1 mensaje cada 2 s como máximo
+export const LETRAS_SALA = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // sin I ni O (y sin dígitos)
+
+/** Comprueba un mensaje antes de enviarlo. Devuelve { ok, texto?, error? }. */
+export function validarMensaje(texto) {
+  const t = String(texto ?? "").trim();
+  if (!t) return { ok: false, error: "Escribe algo 😉" };
+  if (t.length > LONGITUD_MENSAJE) return { ok: false, error: `Máximo ${LONGITUD_MENSAJE} caracteres` };
+  return { ok: true, texto: t };
+}
+
+/** ¿Puede enviar ya? Devuelve los ms que faltan (0 = sí). */
+export function esperaParaEnviar(ultimoEnvio, ahora) {
+  if (!ultimoEnvio) return 0;
+  return Math.max(0, CADENCIA_MS - (ahora - ultimoEnvio));
+}
+
+/** Código de sala de 5 letras sin I, O, 0 ni 1. */
+export function generarCodigoSala(rng = Math.random) {
+  let c = "";
+  for (let i = 0; i < 5; i++) c += LETRAS_SALA[Math.floor(rng() * LETRAS_SALA.length)];
+  return c;
+}
+
+export function normalizarCodigoSala(texto) {
+  const c = String(texto ?? "").toUpperCase().replace(/[^A-Z]/g, "");
+  return c.length === 5 && [...c].every((l) => LETRAS_SALA.includes(l)) ? c : null;
+}
+
+/** Identificador de jugador aleatorio y estable (se guarda en localStorage). */
+export function generarIdJugador(rng = Math.random) {
+  const abc = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let id = "j_";
+  for (let i = 0; i < 12; i++) id += abc[Math.floor(rng() * abc.length)];
+  return id;
+}
+
+/**
+ * Cola de mensajes del jugador: los que escribe mientras el personaje "escribe…"
+ * se acumulan y se envían juntos en la siguiente petición.
+ */
+export function crearCola() {
+  let pendientes = [];
+  let ocupado = false;
+  return {
+    añadir(texto) { pendientes.push(texto); },
+    /** Si no hay petición en curso, devuelve el lote a enviar y marca ocupado. */
+    tomarLote() {
+      if (ocupado || !pendientes.length) return null;
+      const lote = pendientes.slice(0, 6);
+      pendientes = pendientes.slice(6);
+      ocupado = true;
+      return lote;
+    },
+    terminar() { ocupado = false; },
+    get ocupado() { return ocupado; },
+    get pendientes() { return pendientes.length; },
+  };
+}
