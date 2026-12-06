@@ -677,6 +677,12 @@ function pintarFinal() {
       o.hidden = false;
       o.classList.add(v.objetivo_cumplido ? "si" : "no");
       o.textContent = `🎯 ${v.objetivo} ${v.objetivo_cumplido ? `✅ +${BONUS.OBJETIVO}` : "❌"}`;
+      if (v.objetivo_motivo && v.objetivo_motivo !== "sin objetivo") {
+        const m = document.createElement("div");
+        m.className = "motivo";
+        m.textContent = v.objetivo_motivo;
+        o.appendChild(m);
+      }
     }
     requestAnimationFrame(() => requestAnimationFrame(() => (li.querySelector(".barra-pts i").style.width = `${v.puntuacion}%`)));
     li.querySelector(".mej").textContent = v.lo_mejor;

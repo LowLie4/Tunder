@@ -169,9 +169,11 @@ test("objetivos secretos: el prompt usa el texto del servidor y se valida el cum
   assert.match(usuario, new RegExp(OBJETIVOS.find((o) => o.id === "risa").texto));
   assert.doesNotMatch(usuario, /elígeme/);
   assert.match(system, /objetivo_cumplido/);
+  assert.match(usuario, /Criterio: .*AUNQUE el mote lo haya propuesto/s, "cada objetivo lleva su criterio");
+  assert.match(system, /árbitro justo y generoso/);
   const d = validarDecision({
     elegido: "j_a", mensaje_final: "ok",
-    valoraciones: js.map((j) => ({ player_id: j.player_id, puntuacion: 50, lo_mejor: "x", lo_peor: "y", objetivo_cumplido: true })),
+    valoraciones: js.map((j) => ({ player_id: j.player_id, puntuacion: 50, lo_mejor: "x", lo_peor: "y", objetivo_motivo: "lo dijo", objetivo_cumplido: true })),
   }, js);
   assert.deepEqual(d.valoraciones.map((v) => v.objetivo_cumplido), [true, false, false]);
 });

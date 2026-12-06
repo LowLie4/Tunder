@@ -21,7 +21,7 @@ También puedes **jugar en solitario** sin crear sala.
 - **Pausa**: durante el chat, cualquier jugador puede pulsar ⏸ para pausar la partida a todos (el reloj se congela y no se puede escribir). Cualquiera la reanuda.
 - **Tonos**: en *suave* el personaje es coqueto pero blanco; en *picante* tontea con descaro, dobles sentidos e insinuaciones y le gusta que le sigan el juego; en *fuego* va a saco con humor sexual adulto e insinuaciones muy directas. En todos, nunca contenido sexual explícito ni gráfico: insinúa, no describe.
 - **Personajes duros**: 3 de cada 10 personajes son «hueso duro de roer»: secos, exigentes y difíciles de impresionar (y eligen «nadie» con más facilidad). No se sabe hasta ver su ficha al final.
-- **Objetivo secreto**: al empezar el chat a cada jugador le toca una misión distinta (p. ej. «consigue que te ponga un mote»). Al final la IA juzga si la cumpliste leyendo tu chat. No cambia a quién elige, pero da puntos.
+- **Objetivo secreto**: al empezar el chat a cada jugador le toca una misión distinta (p. ej. «consigue que te ponga un mote»). Al final la IA juzga si la cumpliste leyendo tu chat, con un criterio concreto por objetivo, y en el ranking se ve el motivo. No cambia a quién elige, pero da puntos.
 - **Marcador**: cada ronda sumas tu puntuación (0-100) + 50 si te elige + 30 si cumples el objetivo. El total se ve en la sala (👑 para quien va primero) y se mantiene entre revanchas.
 - **Sonidos**: sintetizados en el navegador (mensajes, match, cuenta atrás, pausa, revelación). Se silencian con el botón del altavoz.
 

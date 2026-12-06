@@ -1,7 +1,15 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.6.0";
+export const VERSION = "0.6.1";
 
 export const CHANGELOG = [
+  {
+    version: "0.6.1",
+    fecha: "2026-12-06",
+    cambios: [
+      "Objetivos secretos más justos: cada objetivo lleva un criterio concreto y la IA los juzga como árbitro generoso (p. ej. el mote vale aunque lo propongas tú).",
+      "En el ranking se ve el motivo por el que el objetivo cuenta o no.",
+    ],
+  },
   {
     version: "0.6.0",
     fecha: "2026-12-06",
