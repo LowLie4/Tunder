@@ -130,3 +130,28 @@ test("pausa: cualquiera pausa, el reloj se congela y se reanuda donde estaba", a
   assert.equal(e.pausa, null);
   assert.equal(pausar(e, "j_host", 0), e, "fuera del chat no hay pausa");
 });
+
+test("el anfitrión echa a un jugador en la sala y no puede volver", async () => {
+  const { echarJugador, estaExpulsado } = await import("../js/online.js");
+  let e = crearSala({ codigo: "ABCDE", anfitrion: { player_id: "j_host", nombre: "Host", avatar: "🦊" } });
+  e = unirJugador(e, { player_id: "j_bea", nombre: "Bea", avatar: "🐼" }).estado;
+  e = unirJugador(e, { player_id: "j_cris", nombre: "Cris", avatar: "🐸" }).estado;
+  const v = e.version;
+  e = echarJugador(e, "j_bea");
+  assert.deepEqual(e.jugadores.map((j) => j.player_id), ["j_host", "j_cris"]);
+  assert.ok(e.version > v);
+  assert.ok(estaExpulsado(e, "j_bea"));
+  assert.match(unirJugador(e, { player_id: "j_bea", nombre: "Bea" }).error, /echado/);
+  assert.equal(echarJugador(e, "j_host"), e, "el anfitrión no se echa a sí mismo");
+  assert.equal(echarJugador(e, "j_nadie"), e);
+  // Libera hueco: con 6 echado uno, entra otro
+  for (const n of ["d", "f", "g", "h"]) e = unirJugador(e, { player_id: "j_" + n, nombre: n }).estado;
+  assert.equal(e.jugadores.length, 6);
+  e = echarJugador(e, "j_d");
+  assert.ok(!unirJugador(e, { player_id: "j_nuevo", nombre: "Nuevo" }).error);
+  // Fuera de la sala no se puede echar
+  e = iniciarPresentacion(e);
+  assert.equal(echarJugador(e, "j_cris"), e);
+  // Los expulsados viajan en el estado que reciben los invitados
+  assert.ok(estaExpulsado(recibirEstado(null, paraEnviar(e, 0), 0), "j_bea"));
+});

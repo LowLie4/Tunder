@@ -1,7 +1,15 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.5.0";
+export const VERSION = "0.5.1";
 
 export const CHANGELOG = [
+  {
+    version: "0.5.1",
+    fecha: "2026-12-06",
+    cambios: [
+      "El anfitrión puede echar a jugadores desde la sala de espera (botón «Echar»). Quien es echado vuelve al inicio con un aviso y no puede volver a entrar en esa sala; su hueco queda libre.",
+      "Corregido: al salir de una sala se conservan los parámetros de la dirección (p. ej. ?red=local).",
+    ],
+  },
   {
     version: "0.5.0",
     fecha: "2026-12-06",

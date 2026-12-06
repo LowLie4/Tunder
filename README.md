@@ -17,6 +17,7 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
 
 También puedes **jugar en solitario** sin crear sala.
 
+- **Echar**: en la sala de espera el anfitrión puede echar a cualquier jugador (también a los desconectados que ocupan hueco). No podrá volver a entrar en esa sala.
 - **Pausa**: durante el chat, cualquier jugador puede pulsar ⏸ para pausar la partida a todos (el reloj se congela y no se puede escribir). Cualquiera la reanuda.
 - **Tonos**: en *suave* el personaje es coqueto pero blanco; en *picante* tontea con descaro, dobles sentidos e insinuaciones y le gusta que le sigan el juego (nunca contenido sexual explícito: solo frena lo explícito, lo guarro sin gracia o lo irrespetuoso).
 

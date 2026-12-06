@@ -96,6 +96,9 @@ input { font: inherit; }
 .jugadores .nom { font-weight: 600; }
 .jugadores .etq { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--primario); background: #fff0f5; padding: 4px 10px; border-radius: 999px; }
 .jugadores .etq:empty { display: none; }
+.jugadores .echar { margin-left: 8px; border: 1.5px solid #f2c9d6; background: #fff; color: #c2295e; font: inherit; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+.jugadores .etq:empty + .echar { margin-left: auto; }
+.jugadores .echar:hover { background: #fff0f5; }
 .segmentos { display: flex; gap: 4px; background: #f5f1f8; padding: 4px; border-radius: 999px; }
 .segmentos button { flex: 1; border: none; background: transparent; padding: 10px 4px; border-radius: 999px; font-weight: 600; color: var(--suave); transition: background .2s, color .2s, box-shadow .2s; }
 .segmentos button.sel { background: var(--superficie); color: var(--texto); box-shadow: 0 3px 10px rgba(70, 30, 90, .12); }

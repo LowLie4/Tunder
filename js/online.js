@@ -1,6 +1,7 @@
 // Protocolo de la sala (lógica pura, sin red). El anfitrión es la única fuente de verdad:
 // aplica estas funciones y reparte el estado completo a los invitados.
-// La lista de jugadores solo crece por el final (nadie se borra; se marca desconectado).
+// La lista de jugadores crece por el final; quien se va se marca desconectado.
+// Solo el anfitrión puede echar a alguien en la sala de espera (entonces sí se borra).
 import { normalizarMinutos } from "./game.js";
 
 export const FASES = ["sala", "presentacion", "chat", "pensando", "revelacion"];
@@ -41,6 +42,7 @@ export function crearSala({ codigo, anfitrion, config, solo = false }) {
     resultado: null,
     aviso: null,        // texto para mostrar a todos (p. ej. error al crear el personaje)
     pausa: null,        // { por: nombre, restanteMs } mientras el chat está en pausa
+    expulsados: [],     // player_id que el anfitrión ha echado: no pueden volver a esta sala
   };
 }
 
@@ -60,6 +62,7 @@ function nombreUnico(jugadores, nombre, player_id) {
  */
 export function unirJugador(estado, j) {
   if (!j || typeof j.player_id !== "string" || !j.player_id) return { estado, error: "Jugador no válido" };
+  if (estaExpulsado(estado, j.player_id)) return { estado, error: "El anfitrión te ha echado de esta sala." };
   const i = estado.jugadores.findIndex((x) => x.player_id === j.player_id);
   if (i >= 0) {
     const jugadores = estado.jugadores.map((x, k) => (k === i ? {
@@ -81,6 +84,18 @@ export function unirJugador(estado, j) {
 export function desconectarJugador(estado, player_id) {
   if (!estado.jugadores.some((j) => j.player_id === player_id && j.conectado)) return estado;
   return siguiente(estado, { jugadores: estado.jugadores.map((j) => (j.player_id === player_id ? { ...j, conectado: false } : j)) });
+}
+
+export const estaExpulsado = (estado, player_id) => (estado?.expulsados ?? []).includes(player_id);
+
+/** El anfitrión echa a un jugador (solo en la sala de espera, y nunca a sí mismo). */
+export function echarJugador(estado, player_id) {
+  if (estado.fase !== "sala" || player_id === estado.anfitrion) return estado;
+  if (!estado.jugadores.some((j) => j.player_id === player_id)) return estado;
+  return siguiente(estado, {
+    jugadores: estado.jugadores.filter((j) => j.player_id !== player_id),
+    expulsados: [...(estado.expulsados ?? []), player_id],
+  });
 }
 
 export function cambiarConfig(estado, cambios) {

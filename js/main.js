@@ -8,7 +8,7 @@ import {
   inicial, LONGITUD_MENSAJE, normalizarCodigoSala, rutaFoto, validarMensaje,
 } from "./game.js";
 import {
-  AVATARES, cambiarConfig, conectados, crearSala, desconectarJugador, DURACION_PRESENTACION_MS,
+  AVATARES, cambiarConfig, conectados, crearSala, desconectarJugador, DURACION_PRESENTACION_MS, echarJugador, estaExpulsado,
   fallarPresentacion, iniciarChat, iniciarPresentacion, jugadoresParaDecidir, paraEnviar,
   pausar, ponerPersonaje, ponerResultado, puedeEmpezar, ranking, reanudar, recibirEstado, revancha,
   terminarChat, tiempoRestante, unirJugador,
@@ -171,6 +171,11 @@ function unirseComoInvitado(codigo, estadoGuardado = null) {
     avisoRed(null);
     const antes = estado;
     estado = recibirEstado(estado, datos, Date.now());
+    if (estaExpulsado(estado, playerId)) {
+      salir();
+      $("error-inicio").textContent = "El anfitrión te ha echado de la sala.";
+      return;
+    }
     if (estado !== antes) { guardar(); pintar(); }
   });
   net.on("rechazo", ({ motivo } = {}) => {
@@ -249,7 +254,7 @@ function salir() {
   clearInterval(esperaSala);
   decidiendo = creando = false;
   guardar();
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + location.search);
   mostrar("p-inicio");
 }
 $("salir-sala").onclick = () => { if (rol !== "anfitrion" || confirm("Si sales, la sala se cierra para todos. ¿Salir?")) salir(); };
@@ -274,6 +279,13 @@ $("copiar").onclick = async () => {
 };
 
 $("empezar").onclick = () => empezarRonda();
+
+/** Anfitrión: echa a un jugador de la sala. Se entera al recibir el estado (sale en «expulsados»). */
+function echar(j) {
+  if (rol !== "anfitrion" || !estado || !confirm(`¿Echar a ${j.nombre} de la sala? No podrá volver a entrar.`)) return;
+  aplicar(echarJugador(estado, j.player_id));
+  for (const [peer, pid] of peers) if (pid === j.player_id) peers.delete(peer);
+}
 
 function pintarSalaEsperando(codigo) {
   $("codigo-sala").textContent = codigo;
@@ -300,6 +312,14 @@ function pintarSala() {
     li.querySelector(".av").textContent = j.avatar;
     li.querySelector(".nom").textContent = j.nombre + (j.player_id === playerId ? " (tú)" : "");
     li.querySelector(".etq").textContent = j.player_id === estado.anfitrion ? "anfitrión" : (j.conectado ? "" : "desconectado");
+    if (rol === "anfitrion" && j.player_id !== estado.anfitrion) {
+      const b = document.createElement("button");
+      b.className = "echar";
+      b.textContent = "Echar";
+      b.setAttribute("aria-label", `Echar a ${j.nombre}`);
+      b.onclick = () => echar(j);
+      li.appendChild(b);
+    }
     ul.appendChild(li);
   }
   $("config").hidden = false;
