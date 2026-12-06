@@ -1,7 +1,18 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.5.1";
+export const VERSION = "0.6.0";
 
 export const CHANGELOG = [
+  {
+    version: "0.6.0",
+    fecha: "2026-12-06",
+    cambios: [
+      "Nuevo tono «fuego» 🔥, el más subido: humor sexual adulto e insinuaciones muy directas, sin llegar nunca a lo explícito. Necesita ejecutar la migración 20261206000000_tono_fuego.sql.",
+      "Personajes «hueso duro de roer»: 3 de cada 10 son secos, exigentes y difíciles de impresionar. Se descubre en su ficha al final.",
+      "Objetivos secretos: cada jugador recibe una misión distinta al empezar el chat; al final la IA juzga si la cumplió (+30 puntos).",
+      "Marcador de la sala: puntuación + 50 por conseguir la cita + 30 por objetivo, acumulado entre revanchas y visible en la sala con 👑 para quien lidera.",
+      "Sonidos sintetizados (mensajes, match, cuenta atrás, pausa y revelación) con botón para silenciar.",
+    ],
+  },
   {
     version: "0.5.1",
     fecha: "2026-12-06",

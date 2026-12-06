@@ -19,7 +19,8 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
 - Todas las llamadas pasan por la Supabase Edge Function `supabase/functions/cita/` (acciones `crear-personaje`, `responder`, `decidir`).
 - La ficha secreta del personaje vive en la tabla `citas_sesiones`; el cliente solo recibe `session_id` y datos públicos hasta la revelación.
 - El servidor valida siempre el JSON de la IA antes de devolverlo. Los errores de la IA se convierten en un mensaje amable del personaje.
-- Tono: «suave» o «picante» (dobles sentidos, palabrotas, *roasts*). **Nunca contenido sexual explícito.** Personaje siempre adulto (21–35).
+- Tono: «suave», «picante» (dobles sentidos, palabrotas, *roasts*) o «fuego» (humor sexual adulto, insinuaciones muy directas). **Nunca contenido sexual explícito ni gráfico** en ningún nivel. Personaje siempre adulto (21–35).
+- Algunos personajes son «duros» (`dificultad` la decide el sorteo, no la IA). Objetivos secretos solo de la lista `objetivos.js` (el cliente manda el id, nunca texto).
 - El personaje puede decidir no irse con nadie (final gracioso), pero solo si nadie convence.
 
 ## Forma de trabajar

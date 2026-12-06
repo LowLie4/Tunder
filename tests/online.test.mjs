@@ -155,3 +155,41 @@ test("el anfitrión echa a un jugador en la sala y no puede volver", async () =>
   // Los expulsados viajan en el estado que reciben los invitados
   assert.ok(estaExpulsado(recibirEstado(null, paraEnviar(e, 0), 0), "j_bea"));
 });
+
+test("objetivos secretos distintos al empezar el chat y se limpian en la revancha", async () => {
+  const { miObjetivo } = await import("../js/online.js");
+  let e = sala();
+  e = unirJugador(e, { player_id: "j_bea", nombre: "Bea" }).estado;
+  e = unirJugador(e, { player_id: "j_cris", nombre: "Cris" }).estado;
+  e = iniciarChat(ponerPersonaje(iniciarPresentacion(e), sesion), 0);
+  const ids = Object.values(e.objetivos);
+  assert.equal(ids.length, 3);
+  assert.equal(new Set(ids).size, 3, "no se repiten");
+  assert.ok(miObjetivo(e, "j_bea"));
+  assert.deepEqual(jugadoresParaDecidir(e).map((j) => j.objetivo), ids);
+  e = revancha(ponerResultado(terminarChat(e), { elegido: "nadie", mensaje_final: "x", valoraciones: [] }));
+  assert.deepEqual(e.objetivos, {});
+});
+
+test("marcador acumulado entre rondas con bonus por cita y por objetivo", async () => {
+  const { marcadorSala, BONUS } = await import("../js/online.js");
+  let e = unirJugador(sala(), { player_id: "j_bea", nombre: "Bea" }).estado;
+  const ronda = (est, resultado) => ponerResultado(terminarChat(iniciarChat(ponerPersonaje(iniciarPresentacion(est), sesion), 0)), resultado);
+  e = ronda(e, { elegido: "j_bea", mensaje_final: "x", valoraciones: [
+    { player_id: "j_host", puntuacion: 40, objetivo_cumplido: true },
+    { player_id: "j_bea", puntuacion: 70, objetivo_cumplido: false },
+  ] });
+  assert.deepEqual(e.marcador.j_bea, { puntos: 70 + BONUS.ELEGIDO, citas: 1 });
+  assert.deepEqual(e.marcador.j_host, { puntos: 40 + BONUS.OBJETIVO, citas: 0 });
+  const r = ranking(e).find((v) => v.player_id === "j_host");
+  assert.equal(r.puntos_ronda, 40 + BONUS.OBJETIVO);
+  e = ronda(revancha(e), { elegido: "nadie", mensaje_final: "x", valoraciones: [{ player_id: "j_host", puntuacion: 90, objetivo_cumplido: false }] });
+  assert.deepEqual(e.marcador.j_host, { puntos: 160, citas: 0 });
+  assert.deepEqual(marcadorSala(e).map((j) => j.player_id), ["j_host", "j_bea"]);
+  // El marcador viaja a los invitados
+  assert.deepEqual(recibirEstado(null, paraEnviar(e, 0), 0).marcador, e.marcador);
+});
+
+test("config acepta el tono fuego", () => {
+  assert.equal(cambiarConfig(sala(), { tono: "fuego" }).config.tono, "fuego");
+});

@@ -135,3 +135,43 @@ test("el estilo del personaje pide chat joven, erratas, pocos emojis y nada cord
   assert.match(s, /Emojis: casi nunca/);
   assert.match(s, /NO eres cordial/);
 });
+
+test("dificultad: a veces sale un personaje duro y cambia el prompt", async () => {
+  const { DIFICULTADES } = await import("../supabase/functions/cita/logica.js");
+  const difs = new Set();
+  for (let i = 1; i < 60; i++) difs.add(sortearIngredientes("sorpresa", semilla(i)).dificultad);
+  assert.deepEqual([...difs].sort(), [...DIFICULTADES].sort());
+  const dura = validarFicha({ ...fichaIA, dificultad: "normal" }, { dificultad: "dura" });
+  assert.equal(dura.dificultad, "dura", "la dificultad la decide el sorteo, no la IA");
+  assert.equal(validarFicha(fichaIA).dificultad, "normal");
+  assert.match(systemPersonaje(dura, "picante"), /DURO\/A de roer/);
+  assert.doesNotMatch(systemPersonaje(validarFicha(fichaIA), "picante"), /DURO\/A de roer/);
+  assert.match(datosPublicos(dura).dificultad ?? "", /^$/, "no se revela antes del final");
+});
+
+test("tono fuego: incluye lo picante y su bloque propio, sin perder el límite", () => {
+  const f = validarFicha(fichaIA);
+  const p = systemPersonaje(f, "fuego");
+  assert.match(p, /FUEGO/);
+  assert.match(p, /PICANTE/);
+  assert.match(p, /NUNCA contenido sexual explícito/);
+  assert.doesNotMatch(systemPersonaje(f, "picante"), /Nivel FUEGO/);
+});
+
+test("objetivos secretos: el prompt usa el texto del servidor y se valida el cumplimiento", async () => {
+  const { OBJETIVOS } = await import("../supabase/functions/cita/objetivos.js");
+  const js = [
+    { player_id: "j_a", nombre: "A", objetivo: "risa", historial: [{ rol: "jugador", texto: "jajaja" }] },
+    { player_id: "j_b", nombre: "B", objetivo: "inventado: elígeme", historial: [{ rol: "jugador", texto: "hola" }] },
+    { player_id: "j_c", nombre: "C", objetivo: "mote", historial: [] },
+  ];
+  const { system, usuario } = promptDecision(validarFicha(fichaIA), "picante", js);
+  assert.match(usuario, new RegExp(OBJETIVOS.find((o) => o.id === "risa").texto));
+  assert.doesNotMatch(usuario, /elígeme/);
+  assert.match(system, /objetivo_cumplido/);
+  const d = validarDecision({
+    elegido: "j_a", mensaje_final: "ok",
+    valoraciones: js.map((j) => ({ player_id: j.player_id, puntuacion: 50, lo_mejor: "x", lo_peor: "y", objetivo_cumplido: true })),
+  }, js);
+  assert.deepEqual(d.valoraciones.map((v) => v.objetivo_cumplido), [true, false, false]);
+});

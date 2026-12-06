@@ -3,6 +3,7 @@
 // La lista de jugadores crece por el final; quien se va se marca desconectado.
 // Solo el anfitrión puede echar a alguien en la sala de espera (entonces sí se borra).
 import { normalizarMinutos } from "./game.js";
+import { OBJETIVOS, textoObjetivo } from "../supabase/functions/cita/objetivos.js";
 
 export const FASES = ["sala", "presentacion", "chat", "pensando", "revelacion"];
 export const MAX_JUGADORES = 6;
@@ -11,7 +12,9 @@ export const DURACION_PRESENTACION_MS = 7000;
 export const AVATARES = ["🦊", "🐼", "🐸", "🐙", "🦄", "🐯", "🐵", "🐧", "🐨", "🦁", "🐰", "🐲"];
 
 const GENEROS = ["chico", "chica", "sorpresa"];
-const TONOS = ["suave", "picante"];
+const TONOS = ["suave", "picante", "fuego"];
+/** Puntos del marcador por ronda, además de la puntuación (0-100) que da el personaje. */
+export const BONUS = { ELEGIDO: 50, OBJETIVO: 30 };
 
 const limpiarNombre = (n) => String(n ?? "").replace(/\s+/g, " ").trim().slice(0, 24) || "Anónimo";
 const limpiarAvatar = (a) => (AVATARES.includes(a) ? a : AVATARES[0]);
@@ -43,6 +46,8 @@ export function crearSala({ codigo, anfitrion, config, solo = false }) {
     aviso: null,        // texto para mostrar a todos (p. ej. error al crear el personaje)
     pausa: null,        // { por: nombre, restanteMs } mientras el chat está en pausa
     expulsados: [],     // player_id que el anfitrión ha echado: no pueden volver a esta sala
+    objetivos: {},      // player_id → id del objetivo secreto de esta ronda
+    marcador: {},       // player_id → { puntos, citas } acumulados en la sala
   };
 }
 
@@ -129,10 +134,26 @@ export function ponerPersonaje(estado, sesion) {
   return siguiente(estado, { sesion });
 }
 
-export function iniciarChat(estado, ahora) {
-  if (estado.fase !== "presentacion" || !estado.sesion) return estado;
-  return siguiente(estado, { fase: "chat", finChat: ahora + estado.config.minutos * 60_000, pausa: null });
+/** Reparte un objetivo secreto distinto a cada jugador (si hay más jugadores que objetivos, se repiten). */
+export function repartirObjetivos(jugadores, rng = Math.random) {
+  const ids = OBJETIVOS.map((o) => o.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const k = Math.floor(rng() * (i + 1));
+    [ids[i], ids[k]] = [ids[k], ids[i]];
+  }
+  return Object.fromEntries(jugadores.map((j, i) => [j.player_id, ids[i % ids.length]]));
 }
+
+export function iniciarChat(estado, ahora, rng = Math.random) {
+  if (estado.fase !== "presentacion" || !estado.sesion) return estado;
+  return siguiente(estado, {
+    fase: "chat", finChat: ahora + estado.config.minutos * 60_000, pausa: null,
+    objetivos: repartirObjetivos(estado.jugadores, rng),
+  });
+}
+
+/** Texto del objetivo secreto de un jugador en esta ronda (o null). */
+export const miObjetivo = (estado, player_id) => textoObjetivo(estado?.objetivos?.[player_id]);
 
 /** Cualquier jugador puede pausar el chat (p. ej. le entra una llamada). El reloj se congela. */
 export function pausar(estado, player_id, ahora) {
@@ -159,19 +180,36 @@ export function terminarChat(estado) {
   return siguiente(estado, { fase: "pensando", pausa: null });
 }
 
+/** Puntos que suma un jugador en la ronda: puntuación + bonus por cita y por objetivo. */
+export const puntosRonda = (v, elegido) =>
+  (Number(v.puntuacion) || 0) + (v.player_id === elegido ? BONUS.ELEGIDO : 0) + (v.objetivo_cumplido ? BONUS.OBJETIVO : 0);
+
 export function ponerResultado(estado, resultado) {
   if (estado.fase !== "pensando") return estado;
-  return siguiente(estado, { fase: "revelacion", resultado });
+  const marcador = { ...(estado.marcador ?? {}) };
+  for (const v of resultado?.valoraciones ?? []) {
+    const m = marcador[v.player_id] ?? { puntos: 0, citas: 0 };
+    marcador[v.player_id] = { puntos: m.puntos + puntosRonda(v, resultado.elegido), citas: m.citas + (v.player_id === resultado.elegido ? 1 : 0) };
+  }
+  return siguiente(estado, { fase: "revelacion", resultado, marcador });
+}
+
+/** Marcador de la sala para pintar: jugadores actuales ordenados por puntos. */
+export function marcadorSala(estado) {
+  return estado.jugadores
+    .map((j) => ({ ...j, ...(estado.marcador?.[j.player_id] ?? { puntos: 0, citas: 0 }) }))
+    .sort((a, b) => b.puntos - a.puntos);
 }
 
 /** Revancha: misma sala, personaje nuevo. Los desconectados se quedan en la lista pero sin jugar. */
 export function revancha(estado) {
   if (estado.fase !== "revelacion") return estado;
-  return siguiente(estado, { fase: "sala", ronda: estado.ronda + 1, sesion: null, finChat: null, resultado: null, aviso: null, pausa: null });
+  return siguiente(estado, { fase: "sala", ronda: estado.ronda + 1, sesion: null, finChat: null, resultado: null, aviso: null, pausa: null, objetivos: {} });
 }
 
 /** Jugadores que entran en la decisión: todos los que estaban al empezar el chat. */
-export const jugadoresParaDecidir = (estado) => estado.jugadores.map(({ player_id, nombre }) => ({ player_id, nombre }));
+export const jugadoresParaDecidir = (estado) =>
+  estado.jugadores.map(({ player_id, nombre }) => ({ player_id, nombre, objetivo: estado.objetivos?.[player_id] ?? null }));
 
 // ---------------------------------------------------------------------------
 // Envío y recepción. Los relojes de cada máquina no coinciden, así que no se envía
@@ -204,7 +242,10 @@ export function ranking(estado) {
   return [...r.valoraciones]
     .map((v) => {
       const j = estado.jugadores.find((x) => x.player_id === v.player_id) ?? { nombre: "?", avatar: "❔" };
-      return { ...v, nombre: j.nombre, avatar: j.avatar, elegido: v.player_id === r.elegido };
+      return {
+        ...v, nombre: j.nombre, avatar: j.avatar, elegido: v.player_id === r.elegido,
+        objetivo: miObjetivo(estado, v.player_id), puntos_ronda: puntosRonda(v, r.elegido),
+      };
     })
     .sort((a, b) => b.puntuacion - a.puntuacion);
 }

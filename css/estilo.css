@@ -219,3 +219,26 @@ img.sin-foto + .foto-reserva { display: grid; }
 .icono-pausa { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--degradado); color: #fff; animation: latir 1.6s infinite; }
 .icono-pausa svg { width: 28px; height: 28px; }
 .caja-pausa .boton { margin-top: 16px; }
+
+/* Sonido */
+.marca .boton-sonido { margin-left: auto; }
+
+/* Objetivo secreto (chat) */
+.objetivo { display: flex; align-items: center; gap: 10px; width: 100%; border: none; border-bottom: 1px solid var(--linea); background: linear-gradient(90deg, #fff4e6, #fff0f5); padding: 9px 16px; font: inherit; font-size: 13px; text-align: left; color: var(--texto); cursor: pointer; }
+.objetivo .obj-icono { font-size: 20px; }
+.objetivo b { color: #c2295e; display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.objetivo.plegado .obj-txt > span { display: none; }
+.objetivo.plegado b::after { content: " · toca para ver"; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--suave, #8a8296); }
+
+/* Marcador en la sala */
+.jugadores .marc { font-size: 12px; font-weight: 700; color: #7c5cff; background: #f3f0ff; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.jugadores .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Ranking: objetivo y puntos de la ronda */
+.ranking .obj { font-size: 13px; margin-top: 4px; }
+.ranking .obj.si { color: #1d9a5b; }
+.ranking .obj.no { color: #8a8296; }
+.ranking .suma { font-size: 12px; font-weight: 700; color: #7c5cff; margin-left: 6px; }
+.jugadores .marc { margin-left: auto; }
+.jugadores .marc + .etq { margin-left: 6px; }
+.jugadores .marc ~ .echar { margin-left: 8px; }

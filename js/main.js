@@ -11,8 +11,9 @@ import {
   AVATARES, cambiarConfig, conectados, crearSala, desconectarJugador, DURACION_PRESENTACION_MS, echarJugador, estaExpulsado,
   fallarPresentacion, iniciarChat, iniciarPresentacion, jugadoresParaDecidir, paraEnviar,
   pausar, ponerPersonaje, ponerResultado, puedeEmpezar, ranking, reanudar, recibirEstado, revancha,
-  terminarChat, tiempoRestante, unirJugador,
+  terminarChat, tiempoRestante, unirJugador, miObjetivo, marcadorSala, BONUS,
 } from "./online.js";
+import { alternarSilencio, estaSilenciado, sonar } from "./sonido.js";
 import { VERSION } from "./version.js";
 
 const $ = (id) => document.getElementById(id);
@@ -260,6 +261,17 @@ function salir() {
 $("salir-sala").onclick = () => { if (rol !== "anfitrion" || confirm("Si sales, la sala se cierra para todos. ¿Salir?")) salir(); };
 $("salir-final").onclick = () => salir();
 
+// --- Sonido ------------------------------------------------------------------
+function pintarSonido() {
+  for (const b of document.querySelectorAll(".boton-sonido")) {
+    b.querySelector("use").setAttribute("href", estaSilenciado() ? "#i-mudo" : "#i-sonido");
+    b.setAttribute("aria-label", estaSilenciado() ? "Activar sonido" : "Silenciar");
+    b.title = b.getAttribute("aria-label");
+  }
+}
+document.querySelectorAll(".boton-sonido").forEach((b) => (b.onclick = () => { alternarSilencio(); pintarSonido(); }));
+pintarSonido();
+
 // ---------------------------------------------------------------------------
 // Sala de espera
 // ---------------------------------------------------------------------------
@@ -297,6 +309,8 @@ function pintarSalaEsperando(codigo) {
   $("esperando").hidden = false;
 }
 
+let jugadoresVistos = 0;
+
 function pintarSala() {
   const manda = rol !== "invitado";
   $("bloque-codigo").hidden = estado.solo;
@@ -305,12 +319,24 @@ function pintarSala() {
   const ul = $("lista-jugadores");
   ul.closest(".tarjeta").hidden = estado.solo;
   ul.innerHTML = "";
+  const marc = new Map(marcadorSala(estado).map((m) => [m.player_id, m]));
+  const hayPuntos = Object.keys(estado.marcador ?? {}).length > 0;
+  const lider = hayPuntos ? marcadorSala(estado)[0] : null;
+  if (estado.jugadores.length > jugadoresVistos && jugadoresVistos > 0) sonar("entra");
+  jugadoresVistos = estado.jugadores.length;
   for (const j of estado.jugadores) {
     const li = document.createElement("li");
     li.className = j.conectado ? "" : "off";
     li.innerHTML = `<span class="av"></span><span class="nom"></span><span class="etq"></span>`;
     li.querySelector(".av").textContent = j.avatar;
-    li.querySelector(".nom").textContent = j.nombre + (j.player_id === playerId ? " (tú)" : "");
+    li.querySelector(".nom").textContent = (lider?.player_id === j.player_id && lider.puntos > 0 ? "👑 " : "") + j.nombre + (j.player_id === playerId ? " (tú)" : "");
+    if (hayPuntos) {
+      const m = marc.get(j.player_id);
+      const sp = document.createElement("span");
+      sp.className = "marc";
+      sp.textContent = `${m.puntos} pts` + (m.citas ? ` · 💘${m.citas}` : "");
+      li.querySelector(".etq").before(sp);
+    }
     li.querySelector(".etq").textContent = j.player_id === estado.anfitrion ? "anfitrión" : (j.conectado ? "" : "desconectado");
     if (rol === "anfitrion" && j.player_id !== estado.anfitrion) {
       const b = document.createElement("button");
@@ -397,12 +423,18 @@ function mostrar(id) {
   document.querySelectorAll(".pantalla").forEach((p) => p.classList.toggle("activa", p.id === id));
 }
 
+let faseVista = null;
+
 function pintar() {
-  if (!estado) return mostrar("p-inicio");
+  if (!estado) { faseVista = null; jugadoresVistos = 0; return mostrar("p-inicio"); }
+  if (estado.fase !== faseVista) {
+    if (estado.fase === "chat" && faseVista) sonar("match");
+    faseVista = estado.fase;
+  }
   switch (estado.fase) {
     case "sala": pintarSala(); return mostrar("p-sala");
     case "presentacion": pintarPresentacion(); return mostrar("p-presentacion");
-    case "chat": prepararChat(); pintarPausa(); return mostrar("p-chat");
+    case "chat": prepararChat(); pintarObjetivo(); pintarPausa(); return mostrar("p-chat");
     case "pensando":
       $("pensando-texto").textContent = `${estado.sesion?.personaje.nombre ?? "El personaje"} está pensando…`;
       ponerFoto("pensando-foto", "pensando-reserva");
@@ -433,6 +465,7 @@ let historial = [];       // [{ rol: "yo"|"el"|"info", texto }]
 let cola = crearCola();
 let ultimoEnvio = 0;
 let avisoUltimoMinuto = false;
+let ultimoTic = null;
 
 const claveChat = () => `pc_chat_${estado.sesion.session_id}`;
 
@@ -503,13 +536,31 @@ function tic() {
   if (queda <= 60_000 && queda > 0 && !avisoUltimoMinuto) {
     avisoUltimoMinuto = true;
     burbuja("¡Último minuto!", "info");
+    sonar("aviso");
   }
+  // Cuenta atrás de los últimos 10 s (una vez por segundo)
+  const seg = Math.ceil(queda / 1000);
+  if (!estado.pausa && seg <= 10 && seg > 0 && seg !== ultimoTic) { ultimoTic = seg; sonar("tic"); }
   if (queda <= 0) bloquearChat();
 }
 
+// --- Objetivo secreto --------------------------------------------------------
+function pintarObjetivo() {
+  const t = miObjetivo(estado, playerId);
+  $("objetivo").hidden = !t;
+  $("objetivo-txt").textContent = t ?? "";
+}
+$("objetivo").onclick = () => {
+  const plegado = $("objetivo").classList.toggle("plegado");
+  $("objetivo").setAttribute("aria-expanded", String(!plegado));
+};
+
 // --- Pausa -----------------------------------------------------------------
+let pausaVista = false;
+
 function pintarPausa() {
   const p = estado?.fase === "chat" ? estado.pausa : null;
+  if (Boolean(p) !== pausaVista) { sonar(p ? "pausa" : "reanudar"); pausaVista = Boolean(p); }
   $("capa-pausa").hidden = !p;
   if (!p) return;
   $("pausa-quien").textContent = p.por === yo().nombre ? "Has pausado la partida" : `${p.por} ha pausado la partida`;
@@ -544,6 +595,7 @@ async function procesarCola() {
   if (estado?.sesion?.session_id !== sid) return;
   if (estado.fase === "chat" || r.texto) {
     burbuja(r.texto, "el");
+    sonar("mensaje");
     guardarChat({ rol: "el", texto: r.texto, emocion: r.emocion });
     ponerCara(r.emocion);
   }
@@ -563,6 +615,7 @@ function enviar() {
   $("texto").value = "";
   actualizarContador();
   burbuja(v.texto, "yo");
+  sonar("enviar");
   guardarChat({ rol: "yo", texto: v.texto });
   cola.añadir(v.texto);
   procesarCola();
@@ -583,6 +636,8 @@ $("terminar").onclick = () => {
 // ---------------------------------------------------------------------------
 // Revelación
 // ---------------------------------------------------------------------------
+let finalSonado = null;
+
 function pintarFinal() {
   const r = estado.resultado;
   const elegido = estado.jugadores.find((j) => j.player_id === r.elegido);
@@ -595,6 +650,10 @@ function pintarFinal() {
   $("final-avatar").textContent = r.elegido === "nadie" ? "🫠" : (elegido?.avatar ?? "💔");
   ponerFoto("final-foto", "final-reserva");
   $("mensaje-final").textContent = r.mensaje_final;
+  if (finalSonado !== estado.sesion?.session_id) {
+    finalSonado = estado.sesion?.session_id;
+    sonar(gano ? "gana" : "pierde");
+  }
 
   const ol = $("ranking");
   ol.innerHTML = "";
@@ -604,10 +663,21 @@ function pintarFinal() {
     li.innerHTML = `<div class="fila1"><span class="av"></span><span class="nom"></span><span class="pts"></span></div>
       <div class="barra-pts"><i style="width:0"></i></div>
       <div class="det"><b>Lo mejor:</b> <span class="mej"></span></div>
-      <div class="det"><b>Lo peor:</b> <span class="peo"></span></div>`;
+      <div class="det"><b>Lo peor:</b> <span class="peo"></span></div>
+      <div class="obj" hidden></div>`;
     li.querySelector(".av").textContent = v.avatar;
     li.querySelector(".nom").textContent = v.nombre + (v.elegido ? " 💘" : "");
     li.querySelector(".pts").textContent = v.puntuacion;
+    const suma = document.createElement("span");
+    suma.className = "suma";
+    suma.textContent = `+${v.puntos_ronda} pts`;
+    li.querySelector(".pts").after(suma);
+    if (v.objetivo) {
+      const o = li.querySelector(".obj");
+      o.hidden = false;
+      o.classList.add(v.objetivo_cumplido ? "si" : "no");
+      o.textContent = `🎯 ${v.objetivo} ${v.objetivo_cumplido ? `✅ +${BONUS.OBJETIVO}` : "❌"}`;
+    }
     requestAnimationFrame(() => requestAnimationFrame(() => (li.querySelector(".barra-pts i").style.width = `${v.puntuacion}%`)));
     li.querySelector(".mej").textContent = v.lo_mejor;
     li.querySelector(".peo").textContent = v.lo_peor;
@@ -619,7 +689,7 @@ function pintarFinal() {
     ["Nombre", f.nombre ? `${f.nombre}, ${f.edad}` : "—"], ["Profesión", f.profesion ? `${f.profesion} en ${f.ciudad}` : "—"],
     ["Aficiones", f.aficiones], ["Le gusta", f.gustos], ["Odia", f.odia], ["Humor", f.humor],
     ["Forma de escribir", f.forma_escribir], ["Valores", f.valores], ["Líneas rojas", f.lineas_rojas],
-    ["Secreto", f.secreto], ["Busca", f.busca], ["Cita ideal", f.cita_ideal],
+    ["Secreto", f.secreto], ["Dificultad", f.dificultad === "dura" ? "Hueso duro de roer 🧊" : f.dificultad ? "Normal" : undefined], ["Busca", f.busca], ["Cita ideal", f.cita_ideal],
   ];
   const dl = $("ficha");
   dl.innerHTML = "";

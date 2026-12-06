@@ -10,7 +10,7 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
 
 1. Escribe tu nombre y elige avatar.
 2. **Crear sala**: te da un código de 5 letras (y un enlace para invitar). Tus amigos pulsan **Unirse** con ese código.
-3. El anfitrión elige si queréis una chica, un chico o sorpresa, el tono (suave/picante) y el tiempo (3-10 min), y pulsa **Empezar**.
+3. El anfitrión elige si queréis una chica, un chico o sorpresa, el tono (suave/picante/fuego) y el tiempo (3-10 min), y pulsa **Empezar**.
 4. El personaje se presenta a todos y empieza el chat: **cada uno chatea a solas con él** y nadie ve los chats de los demás.
 5. Al acabar el tiempo el personaje lee todas las conversaciones, anuncia con quién se va (o con nadie) y se ven las puntuaciones, lo mejor y lo peor de cada uno y su ficha secreta.
 6. **Revancha**: el anfitrión puede empezar otra ronda con un personaje nuevo en la misma sala.
@@ -19,7 +19,11 @@ También puedes **jugar en solitario** sin crear sala.
 
 - **Echar**: en la sala de espera el anfitrión puede echar a cualquier jugador (también a los desconectados que ocupan hueco). No podrá volver a entrar en esa sala.
 - **Pausa**: durante el chat, cualquier jugador puede pulsar ⏸ para pausar la partida a todos (el reloj se congela y no se puede escribir). Cualquiera la reanuda.
-- **Tonos**: en *suave* el personaje es coqueto pero blanco; en *picante* tontea con descaro, dobles sentidos e insinuaciones y le gusta que le sigan el juego (nunca contenido sexual explícito: solo frena lo explícito, lo guarro sin gracia o lo irrespetuoso).
+- **Tonos**: en *suave* el personaje es coqueto pero blanco; en *picante* tontea con descaro, dobles sentidos e insinuaciones y le gusta que le sigan el juego; en *fuego* va a saco con humor sexual adulto e insinuaciones muy directas. En todos, nunca contenido sexual explícito ni gráfico: insinúa, no describe.
+- **Personajes duros**: 3 de cada 10 personajes son «hueso duro de roer»: secos, exigentes y difíciles de impresionar (y eligen «nadie» con más facilidad). No se sabe hasta ver su ficha al final.
+- **Objetivo secreto**: al empezar el chat a cada jugador le toca una misión distinta (p. ej. «consigue que te ponga un mote»). Al final la IA juzga si la cumpliste leyendo tu chat. No cambia a quién elige, pero da puntos.
+- **Marcador**: cada ronda sumas tu puntuación (0-100) + 50 si te elige + 30 si cumples el objetivo. El total se ve en la sala (👑 para quien va primero) y se mantiene entre revanchas.
+- **Sonidos**: sintetizados en el navegador (mensajes, match, cuenta atrás, pausa, revelación). Se silencian con el botón del altavoz.
 
 ### Multijugador
 - Es P2P: los navegadores se conectan entre sí (WebRTC) y usan relés públicos de Nostr solo para encontrarse. No hay servidor de juego.
@@ -40,9 +44,9 @@ También puedes **jugar en solitario** sin crear sala.
 
 | Acción | Entrada | Salida |
 |---|---|---|
-| `crear-personaje` | `genero` (chico/chica/sorpresa), `tono` (suave/picante) | `session_id`, `personaje` (datos públicos) |
+| `crear-personaje` | `genero` (chico/chica/sorpresa), `tono` (suave/picante/fuego) | `session_id`, `personaje` (datos públicos) |
 | `responder` | `session_id`, `player_id`, `nombre`, `mensajes[]` | `texto`, `emocion`, `pausa_ms` |
-| `decidir` | `session_id`, `jugadores[{player_id, nombre}]` | `elegido` (id o `"nadie"`), `mensaje_final`, `valoraciones[]`, `ficha` |
+| `decidir` | `session_id`, `jugadores[{player_id, nombre, objetivo}]` (objetivo = id de `objetivos.js`) | `elegido` (id o `"nadie"`), `mensaje_final`, `valoraciones[]` (con `objetivo_cumplido`), `ficha` |
 
 ### Protecciones
 - 300 caracteres por mensaje, 15 mensajes por jugador y minuto, 40 respuestas por jugador y 260 llamadas por partida.
@@ -56,7 +60,7 @@ También puedes **jugar en solitario** sin crear sala.
 1. **Claves gratuitas**
    - Groq: crea una API key en <https://console.groq.com/keys>.
    - Gemini: crea una API key en <https://aistudio.google.com/apikey>.
-2. **Base de datos**: ejecuta `supabase/migrations/20261205000000_citas.sql` en el *SQL Editor* de Supabase (o `supabase db push`).
+2. **Base de datos**: ejecuta en orden los archivos de `supabase/migrations/` (`20261205000000_citas.sql` y `20261206000000_tono_fuego.sql`) en el *SQL Editor* de Supabase (o `supabase db push`).
 3. **Función** (con la CLI de Supabase):
    ```bash
    supabase login

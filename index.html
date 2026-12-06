@@ -25,6 +25,8 @@
   <symbol id="i-corazon" viewBox="0 0 24 24"><path d="M12 21s-8-5.5-8-11.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8 3.5C20 15.5 12 21 12 21z" fill="currentColor"/></symbol>
   <symbol id="i-solo" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-pausa" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-sonido" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mudo" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
   <symbol id="i-grupo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 14.5a5 5 0 0 1 6 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
 </svg>
@@ -36,6 +38,7 @@
     <header class="marca">
       <svg class="logo"><use href="#i-logo"/></svg>
       <span class="nombre-marca">tunder</span>
+      <button class="icono pequeño boton-sonido" aria-label="Sonido"><svg><use href="#i-sonido"/></svg></button>
     </header>
     <div class="hero">
       <h1>Un match.<br><span class="degradado">Varios pretendientes.</span></h1>
@@ -64,7 +67,7 @@
     <header class="barra-sup">
       <button id="salir-sala" class="icono" aria-label="Salir"><svg><use href="#i-salir"/></svg></button>
       <span class="titulo-barra" id="titulo-sala">Sala</span>
-      <span class="hueco"></span>
+      <button class="icono boton-sonido" aria-label="Sonido"><svg><use href="#i-sonido"/></svg></button>
     </header>
 
     <div class="desplazable">
@@ -90,6 +93,7 @@
         <div class="segmentos" data-grupo="tono">
           <button data-valor="suave">Suave</button>
           <button data-valor="picante">Picante 🌶️</button>
+          <button data-valor="fuego">Fuego 🔥</button>
         </div>
         <span class="etiqueta">Tiempo de chat</span>
         <div class="segmentos" data-grupo="minutos">
@@ -145,6 +149,7 @@
         <div class="datos" id="p-datos" hidden></div>
       </div>
       <div class="reloj" id="reloj"><svg><use href="#i-reloj"/></svg><span id="reloj-txt">5:00</span></div>
+      <button class="icono pequeño boton-sonido" aria-label="Sonido"><svg><use href="#i-sonido"/></svg></button>
       <button id="pausar" class="icono pequeño" aria-label="Pausar para todos" title="Pausar para todos"><svg><use href="#i-pausa"/></svg></button>
     </header>
     <div class="capa-pausa" id="capa-pausa" hidden>
@@ -156,6 +161,10 @@
         <button id="reanudar" class="boton primario"><svg><use href="#i-play"/></svg>Reanudar</button>
       </div>
     </div>
+    <button class="objetivo" id="objetivo" hidden aria-expanded="true">
+      <span class="obj-icono">🎯</span>
+      <span class="obj-txt"><b>Tu objetivo secreto</b> <span id="objetivo-txt"></span></span>
+    </button>
     <div class="aviso-red" id="aviso-red" hidden></div>
     <div class="mensajes" id="mensajes" aria-live="polite"></div>
     <div class="escritura">

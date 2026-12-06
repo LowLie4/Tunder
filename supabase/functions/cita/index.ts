@@ -10,6 +10,7 @@ import {
   sortearIngredientes, systemPersonaje, TONOS, validarDecision, validarEntradaResponder,
   validarFicha, validarRespuesta,
 } from "./logica.js";
+import { textoObjetivo } from "./objetivos.js";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
@@ -139,7 +140,11 @@ async function decidir(b: Record<string, unknown>) {
   const lista = Array.isArray(b.jugadores) ? b.jugadores.slice(0, LIMITES.MAX_JUGADORES) : [];
   const jugadoresIn = lista
     .filter((j: { player_id?: unknown }) => esIdJugador(j?.player_id))
-    .map((j: { player_id: string; nombre?: unknown }) => ({ player_id: j.player_id, nombre: String(j.nombre ?? "").slice(0, LIMITES.LONGITUD_NOMBRE) || "Alguien" }));
+    .map((j: { player_id: string; nombre?: unknown; objetivo?: unknown }) => ({
+      player_id: j.player_id, nombre: String(j.nombre ?? "").slice(0, LIMITES.LONGITUD_NOMBRE) || "Alguien",
+      // Solo id de la lista conocida: el texto lo pone el servidor
+      objetivo: textoObjetivo(j.objetivo) ? j.objetivo as string : null,
+    }));
   if (!jugadoresIn.length) return { estado: 400, cuerpo: { error: "entrada", mensaje: "faltan jugadores" } };
 
   const sesion = await cargarSesion(session_id);
