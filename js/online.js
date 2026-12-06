@@ -40,6 +40,7 @@ export function crearSala({ codigo, anfitrion, config, solo = false }) {
     finChat: null,      // marca de tiempo LOCAL de quien tiene este estado
     resultado: null,
     aviso: null,        // texto para mostrar a todos (p. ej. error al crear el personaje)
+    pausa: null,        // { por: nombre, restanteMs } mientras el chat está en pausa
   };
 }
 
@@ -115,12 +116,32 @@ export function ponerPersonaje(estado, sesion) {
 
 export function iniciarChat(estado, ahora) {
   if (estado.fase !== "presentacion" || !estado.sesion) return estado;
-  return siguiente(estado, { fase: "chat", finChat: ahora + estado.config.minutos * 60_000 });
+  return siguiente(estado, { fase: "chat", finChat: ahora + estado.config.minutos * 60_000, pausa: null });
+}
+
+/** Cualquier jugador puede pausar el chat (p. ej. le entra una llamada). El reloj se congela. */
+export function pausar(estado, player_id, ahora) {
+  if (estado.fase !== "chat" || estado.pausa) return estado;
+  const j = estado.jugadores.find((x) => x.player_id === player_id);
+  if (!j) return estado;
+  return siguiente(estado, { pausa: { por: j.nombre, restanteMs: Math.max(0, estado.finChat - ahora) } });
+}
+
+/** Cualquiera puede reanudar: el reloj sigue desde donde se quedó. */
+export function reanudar(estado, ahora) {
+  if (estado.fase !== "chat" || !estado.pausa) return estado;
+  return siguiente(estado, { finChat: ahora + estado.pausa.restanteMs, pausa: null });
+}
+
+/** Milisegundos de chat que quedan (congelados si está en pausa). */
+export function tiempoRestante(estado, ahora) {
+  if (estado?.pausa) return estado.pausa.restanteMs;
+  return estado?.finChat == null ? 0 : Math.max(0, estado.finChat - ahora);
 }
 
 export function terminarChat(estado) {
   if (estado.fase !== "chat") return estado;
-  return siguiente(estado, { fase: "pensando" });
+  return siguiente(estado, { fase: "pensando", pausa: null });
 }
 
 export function ponerResultado(estado, resultado) {
@@ -131,7 +152,7 @@ export function ponerResultado(estado, resultado) {
 /** Revancha: misma sala, personaje nuevo. Los desconectados se quedan en la lista pero sin jugar. */
 export function revancha(estado) {
   if (estado.fase !== "revelacion") return estado;
-  return siguiente(estado, { fase: "sala", ronda: estado.ronda + 1, sesion: null, finChat: null, resultado: null, aviso: null });
+  return siguiente(estado, { fase: "sala", ronda: estado.ronda + 1, sesion: null, finChat: null, resultado: null, aviso: null, pausa: null });
 }
 
 /** Jugadores que entran en la decisión: todos los que estaban al empezar el chat. */
@@ -143,7 +164,8 @@ export const jugadoresParaDecidir = (estado) => estado.jugadores.map(({ player_i
 // ---------------------------------------------------------------------------
 export function paraEnviar(estado, ahora) {
   const { finChat, ...resto } = estado;
-  return { ...resto, restanteMs: finChat == null ? null : Math.max(0, finChat - ahora) };
+  const restanteMs = estado.pausa ? estado.pausa.restanteMs : finChat == null ? null : Math.max(0, finChat - ahora);
+  return { ...resto, restanteMs };
 }
 
 /**

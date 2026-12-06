@@ -107,3 +107,26 @@ test("TURN público y detección de fallos de conexión", async () => {
   assert.equal(esFalloConexion("otra cosa"), false);
   assert.equal(esFalloConexion(null), false);
 });
+
+test("pausa: cualquiera pausa, el reloj se congela y se reanuda donde estaba", async () => {
+  const { pausar, reanudar, tiempoRestante } = await import("../js/online.js");
+  let e = iniciarChat(ponerPersonaje(iniciarPresentacion(unirJugador(sala(), { player_id: "j_b", nombre: "Bea" }).estado), sesion), 0);
+  assert.equal(pausar(e, "intruso", 1000), e, "solo jugadores de la sala");
+  e = pausar(e, "j_b", 60_000);                     // quedan 4 min
+  assert.deepEqual(e.pausa, { por: "Bea", restanteMs: 240_000 });
+  assert.equal(tiempoRestante(e, 999_999), 240_000, "congelado");
+  assert.equal(pausar(e, "j_host", 70_000), e, "no se pausa dos veces");
+  // El invitado recibe el tiempo congelado
+  const enviado = paraEnviar(e, 500_000);
+  assert.equal(enviado.restanteMs, 240_000);
+  assert.equal(recibirEstado(null, enviado, 0).pausa.por, "Bea");
+  // Reanudar diez minutos después: siguen quedando 4 min
+  e = reanudar(e, 660_000);
+  assert.equal(e.pausa, null);
+  assert.equal(e.finChat, 660_000 + 240_000);
+  assert.equal(reanudar(e, 0), e);
+  // Terminar en pausa limpia la pausa
+  e = terminarChat(pausar(e, "j_host", 700_000));
+  assert.equal(e.pausa, null);
+  assert.equal(pausar(e, "j_host", 0), e, "fuera del chat no hay pausa");
+});

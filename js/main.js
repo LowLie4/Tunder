@@ -10,8 +10,8 @@ import {
 import {
   AVATARES, cambiarConfig, conectados, crearSala, desconectarJugador, DURACION_PRESENTACION_MS,
   fallarPresentacion, iniciarChat, iniciarPresentacion, jugadoresParaDecidir, paraEnviar,
-  ponerPersonaje, ponerResultado, puedeEmpezar, ranking, recibirEstado, revancha, terminarChat,
-  unirJugador,
+  pausar, ponerPersonaje, ponerResultado, puedeEmpezar, ranking, reanudar, recibirEstado, revancha,
+  terminarChat, tiempoRestante, unirJugador,
 } from "./online.js";
 import { VERSION } from "./version.js";
 
@@ -144,6 +144,9 @@ function iniciarRedAnfitrion(codigo) {
     aplicar(r.estado);
     difundir(peer); // por si no hubo cambios, que reciba el estado igualmente
   });
+  // Cualquier jugador puede pedir pausa o reanudar; el anfitrión lo aplica para todos
+  net.on("pausa", (_, peer) => { const pid = peers.get(peer); if (pid && estado) aplicar(pausar(estado, pid, Date.now())); });
+  net.on("reanudar", (_, peer) => { if (peers.has(peer) && estado) aplicar(reanudar(estado, Date.now())); });
   net.alSalir((peer) => {
     const pid = peers.get(peer);
     peers.delete(peer);
@@ -359,7 +362,7 @@ setInterval(() => {
   if (!estado) return;
   if (estado.fase === "chat") {
     tic();
-    if (rol !== "invitado" && Date.now() >= estado.finChat) aplicar(terminarChat(estado));
+    if (rol !== "invitado" && !estado.pausa && Date.now() >= estado.finChat) aplicar(terminarChat(estado));
   }
   if (estado.fase === "pensando") decidir();
 }, 250);
@@ -379,7 +382,7 @@ function pintar() {
   switch (estado.fase) {
     case "sala": pintarSala(); return mostrar("p-sala");
     case "presentacion": pintarPresentacion(); return mostrar("p-presentacion");
-    case "chat": prepararChat(); return mostrar("p-chat");
+    case "chat": prepararChat(); pintarPausa(); return mostrar("p-chat");
     case "pensando":
       $("pensando-texto").textContent = `${estado.sesion?.personaje.nombre ?? "El personaje"} está pensando…`;
       ponerFoto("pensando-foto", "pensando-reserva");
@@ -473,8 +476,8 @@ function ponerCara(emocion) {
 }
 
 function tic() {
-  if (!estado?.finChat) return;
-  const queda = estado.finChat - Date.now();
+  if (!estado?.finChat && !estado?.pausa) return;
+  const queda = tiempoRestante(estado, Date.now());
   $("reloj-txt").textContent = formatearReloj(queda);
   $("reloj").classList.toggle("aviso", queda <= 60_000);
   if (queda <= 60_000 && queda > 0 && !avisoUltimoMinuto) {
@@ -483,6 +486,23 @@ function tic() {
   }
   if (queda <= 0) bloquearChat();
 }
+
+// --- Pausa -----------------------------------------------------------------
+function pintarPausa() {
+  const p = estado?.fase === "chat" ? estado.pausa : null;
+  $("capa-pausa").hidden = !p;
+  if (!p) return;
+  $("pausa-quien").textContent = p.por === yo().nombre ? "Has pausado la partida" : `${p.por} ha pausado la partida`;
+  $("texto").blur();
+}
+
+function pedir(accion) {
+  if (estado?.fase !== "chat") return;
+  if (rol === "invitado") return net?.enviar(accion, {}, peerAnfitrion);
+  aplicar(accion === "pausa" ? pausar(estado, playerId, Date.now()) : reanudar(estado, Date.now()));
+}
+$("pausar").onclick = () => pedir("pausa");
+$("reanudar").onclick = () => pedir("reanudar");
 
 async function procesarCola() {
   if (estado?.fase !== "chat") return;
@@ -511,7 +531,7 @@ async function procesarCola() {
 }
 
 function enviar() {
-  if (estado?.fase !== "chat" || Date.now() >= estado.finChat) return;
+  if (estado?.fase !== "chat" || estado.pausa || Date.now() >= estado.finChat) return;
   const v = validarMensaje($("texto").value);
   if (!v.ok) return;
   const espera = esperaParaEnviar(ultimoEnvio, Date.now());

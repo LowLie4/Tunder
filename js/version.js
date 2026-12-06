@@ -1,7 +1,16 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.4.1";
+export const VERSION = "0.5.0";
 
 export const CHANGELOG = [
+  {
+    version: "0.5.0",
+    fecha: "2026-12-06",
+    cambios: [
+      "Botón de pausa en el chat: cualquier jugador puede pausar la partida para todos (se congela el reloj y no se puede escribir) y cualquiera la reanuda.",
+      "Tono picante más atrevido: el personaje tontea con descaro, sigue y sube los dobles sentidos y ya no corta por ligar o ser directo; solo frena lo explícito, lo guarro sin gracia o lo irrespetuoso.",
+      "En picante, las líneas rojas del personaje ya no pueden ser sobre ligar, y en la decisión final el tonteo con chispa suma puntos.",
+    ],
+  },
   {
     version: "0.4.1",
     fecha: "2026-12-06",

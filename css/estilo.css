@@ -203,3 +203,16 @@ img.sin-foto + .foto-reserva { display: grid; }
 .ficha-tarjeta[open] summary::after { content: "－"; }
 .ficha dt { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); margin-top: 14px; }
 .ficha dd { margin: 3px 0 0; }
+
+/* --- Pausa ------------------------------------------------------------ */
+#p-chat { position: absolute; }
+.icono.pequeño { width: 38px; height: 38px; box-shadow: none; background: #f5f1f8; }
+.icono.pequeño svg { width: 16px; height: 16px; }
+.capa-pausa { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px; background: rgba(251, 247, 251, .82); backdrop-filter: blur(8px); animation: aparecer .25s ease-out; }
+.caja-pausa { width: 100%; max-width: 320px; text-align: center; background: var(--superficie); border-radius: 28px; padding: 26px 22px; box-shadow: 0 20px 50px rgba(60, 20, 80, .2); }
+.caja-pausa h2 { margin: 12px 0 4px; font-size: 26px; }
+.caja-pausa p { margin: 4px 0; }
+#pausa-quien { font-weight: 600; }
+.icono-pausa { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--degradado); color: #fff; animation: latir 1.6s infinite; }
+.icono-pausa svg { width: 28px; height: 28px; }
+.caja-pausa .boton { margin-top: 16px; }

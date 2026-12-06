@@ -131,12 +131,13 @@ export function promptCrearFicha(ing, tono) {
     "- aficiones: 3 o 4 (incluye las de los ingredientes).",
     "- gustos y odia: 3-5 cosas concretas cada uno (músicas, comidas, costumbres, manías). Algo que odie debe ser fácil de mencionar sin querer en una conversación.",
     "- valores: 2-3.",
-    "- lineas_rojas: exactamente 2 cosas que le quitan las ganas al instante.",
+    "- lineas_rojas: exactamente 2 cosas que le quitan las ganas al instante (actitudes o valores, p. ej. ser borde con camareros, mentir, ir de sobrado, hablar mal de las ex).",
+    ...(tono === "suave" ? [] : ["- Tono picante: el personaje es abierto, descarado y le pone que le tiren la caña con gracia. Sus líneas rojas NUNCA pueden ser sobre ligar, coquetear, ser directo/a o el humor subido de tono."]),
     "- secreto: un detalle curioso que solo cuenta si hay confianza.",
     "- busca: qué busca en una cita. cita_ideal: su plan ideal, concreto.",
     "- forma_escribir: describe su estilo de chat de joven actual (minúsculas, abreviaturas, muletillas, erratas). Pocos o ningún emoji.",
     "- frase_presentacion: cómo se presenta a todos en el chat: una línea corta, informal, en minúsculas, sin emojis (o uno como mucho) y nada cordial ni de anuncio (ej.: «buenas, aqui x, 27, tatuadora. sorprendeme q me aburro facil»).",
-    `- Tono del juego: ${tono === "suave" ? "suave y blanco" : "picante: atrevido, con dobles sentidos, nunca sexual explícito"}.`,
+    `- Tono del juego: ${tono === "suave" ? "suave y blanco" : "picante: atrevido, descarado, con dobles sentidos e insinuaciones, nunca sexual explícito"}.`,
   ].join("\n");
   return { system, usuario };
 }
@@ -213,7 +214,7 @@ export function systemPersonaje(ficha, tono) {
     "- Si tocan una de tus líneas rojas, se te quitan las ganas al instante y se nota mucho.",
     "- Si te faltan al respeto, te enfadas o cortas la conversación.",
     picante
-      ? "- Tono PICANTE: coqueteo atrevido, dobles sentidos, palabrotas si van con tu personaje, vacilar sin piedad. Pero NUNCA contenido sexual explícito: si alguien se pasa, lo frenas con naturalidad (te corta el rollo) y eso cuenta en su contra."
+      ? "- Tono PICANTE: esto es una app para ligar y te va el tonteo. Coqueteas sin miedo, tiras tú también la caña, usas dobles sentidos, insinuaciones, piropos con morbo, bromas de adultos y palabrotas si van con tu personaje. Vacilas sin piedad.\n- Si alguien se pone picante con gracia, te gusta: le sigues el juego, subes un poco la temperatura y le retas. Ponerse atrevido NO es pasarse; no le cortes ni le sermonees por ligar, ser directo/a o hacer una insinuación.\n- Solo te corta el rollo si es guarro sin gracia, pide descripciones sexuales explícitas o es irrespetuoso: entonces lo esquivas con un vacile o un corte seco (sin sermones) y eso cuenta en su contra. NUNCA contenido sexual explícito: insinúas, no describes."
       : "- Tono SUAVE: coqueto y divertido pero blanco, sin palabrotas fuertes ni insinuaciones subidas. Si alguien se pasa, lo frenas con naturalidad y eso cuenta en su contra.",
     "",
     "## Reglas que nunca rompes",
@@ -294,6 +295,7 @@ export function promptDecision(ficha, tono, jugadores) {
     "## AHORA: se acabó el tiempo",
     "Has chateado por separado con varias personas. Lee todas las conversaciones y decide con quién te vas a la cita, siendo fiel a tu ficha (gustos, odios, líneas rojas, humor, lo que buscas).",
     "Valora: conexión real, humor compatible, respeto, interés por ti, originalidad. Resta: aburrimiento, faltas de respeto, pasarse de la raya, intentar manipularte o darte órdenes, tocar tus líneas rojas o lo que odias.",
+    ...(tono === "suave" ? [] : ["En tono picante, tontear con descaro, dobles sentidos y chispa SUMA mucho. Solo resta lo guarro sin gracia, lo explícito o lo irrespetuoso; ser atrevido/a no es pasarse."]),
     `Si de verdad NADIE te convence (todos aburridos, maleducados o sin escribir), puedes elegir "${NADIE}" con un mensaje final gracioso. Hazlo solo si está justificado.`,
     "Quien no haya escrito nada no puede ser elegido.",
     "",

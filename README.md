@@ -17,6 +17,9 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
 
 También puedes **jugar en solitario** sin crear sala.
 
+- **Pausa**: durante el chat, cualquier jugador puede pulsar ⏸ para pausar la partida a todos (el reloj se congela y no se puede escribir). Cualquiera la reanuda.
+- **Tonos**: en *suave* el personaje es coqueto pero blanco; en *picante* tontea con descaro, dobles sentidos e insinuaciones y le gusta que le sigan el juego (nunca contenido sexual explícito: solo frena lo explícito, lo guarro sin gracia o lo irrespetuoso).
+
 ### Multijugador
 - Es P2P: los navegadores se conectan entre sí (WebRTC) y usan relés públicos de Nostr solo para encontrarse. No hay servidor de juego.
 - El **anfitrión manda**: reloj, fases y llamada final a la IA. Si el anfitrión cierra la pestaña, la partida se queda esperando hasta que vuelva (si recarga, se recupera).
