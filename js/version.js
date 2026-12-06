@@ -1,7 +1,12 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.4.0";
+export const VERSION = "0.4.1";
 
 export const CHANGELOG = [
+  {
+    version: "0.4.1",
+    fecha: "2026-12-06",
+    cambios: ["Fotos de perfil: 5 chicas y 5 chicos generados con IA (personas ficticias), en WebP 3:4."],
+  },
   {
     version: "0.4.0",
     fecha: "2026-12-06",
