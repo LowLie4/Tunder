@@ -1,71 +1,419 @@
-// Primera Cita — versión de un jugador (fase 1): inicio, chat con reloj y revelación.
-// El multijugador llega en la fase 2.
+// Primera Cita — estados, interfaz y unión de todo.
+// Roles: "solo" (sin red), "anfitrion" (manda: reloj, fases, IA) e "invitado" (envía sus
+// mensajes al personaje y dibuja el estado que recibe del anfitrión).
 import { URL_FUNCION } from "./config.js";
 import { crearClienteApi } from "./api.js";
 import {
-  CARAS, crearCola, esperaParaEnviar, formatearReloj, generarIdJugador, LONGITUD_MENSAJE,
-  normalizarMinutos, validarMensaje,
+  CARAS, crearCola, esperaParaEnviar, formatearReloj, generarCodigoSala, generarIdJugador,
+  LONGITUD_MENSAJE, normalizarCodigoSala, validarMensaje,
 } from "./game.js";
+import {
+  AVATARES, cambiarConfig, conectados, crearSala, desconectarJugador, DURACION_PRESENTACION_MS,
+  fallarPresentacion, iniciarChat, iniciarPresentacion, jugadoresParaDecidir, paraEnviar,
+  ponerPersonaje, ponerResultado, puedeEmpezar, ranking, recibirEstado, revancha, terminarChat,
+  unirJugador,
+} from "./online.js";
 import { VERSION } from "./version.js";
 
 const $ = (id) => document.getElementById(id);
 const api = crearClienteApi({ url: URL_FUNCION });
 
-// Identidad del jugador (sin inicio de sesión)
-const playerId = localStorage.getItem("pc_player_id") || generarIdJugador();
-localStorage.setItem("pc_player_id", playerId);
+// ---------------------------------------------------------------------------
+// Identidad. Nombre y avatar en localStorage; el id de jugador y la partida en
+// sessionStorage (sobreviven a recargar la pestaña, y dos pestañas son dos jugadores).
+// ---------------------------------------------------------------------------
+const playerId = sessionStorage.getItem("pc_player_id") || generarIdJugador();
+sessionStorage.setItem("pc_player_id", playerId);
+let miAvatar = localStorage.getItem("pc_avatar") || AVATARES[Math.floor(Math.random() * AVATARES.length)];
 $("nombre").value = localStorage.getItem("pc_nombre") || "";
 $("version").textContent = `v${VERSION}`;
 
-const opciones = { genero: "sorpresa", tono: "picante", minutos: "5" };
-let sesion = null;     // { session_id, personaje }
-let finChat = 0;       // marca de tiempo del final
-let reloj = null;
-let ultimoEnvio = 0;
-let terminado = false;
-let cola = crearCola();
+// El nombre de ESTA pestaña va en sessionStorage; localStorage solo rellena el campo la próxima vez.
+const yo = () => ({ player_id: playerId, nombre: sessionStorage.getItem("pc_nombre") || localStorage.getItem("pc_nombre") || "Anónimo", avatar: sessionStorage.getItem("pc_avatar") || miAvatar });
 
-// --- Pantallas -------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Estado de la partida
+// ---------------------------------------------------------------------------
+let rol = null;          // "solo" | "anfitrion" | "invitado"
+let estado = null;       // estado de online.js (finChat en hora local)
+let net = null;          // conexión Trystero
+let peerAnfitrion = null;
+const peers = new Map(); // peerId → player_id (solo anfitrión)
+let temporizadorPresentacion = null;
+let decidiendo = false;
+let creando = false;
+let esperaSala = null;
+
+function guardar() {
+  if (!estado) return sessionStorage.removeItem("pc_partida");
+  sessionStorage.setItem("pc_partida", JSON.stringify({ rol, estado }));
+}
+
+/** Anfitrión/solo: aplica un nuevo estado, lo guarda y lo reparte. */
+function aplicar(nuevo) {
+  if (nuevo === estado) return;
+  estado = nuevo;
+  guardar();
+  difundir();
+  pintar();
+}
+
+function difundir(peerId) {
+  if (rol === "anfitrion" && net && estado) net.enviar("estado", paraEnviar(estado, Date.now()), peerId);
+}
+
+// ---------------------------------------------------------------------------
+// Inicio
+// ---------------------------------------------------------------------------
+function pintarAvatares() {
+  const cont = $("avatares");
+  cont.innerHTML = "";
+  for (const a of AVATARES) {
+    const b = document.createElement("button");
+    b.textContent = a;
+    b.className = a === miAvatar ? "sel" : "";
+    b.onclick = () => { miAvatar = a; localStorage.setItem("pc_avatar", a); pintarAvatares(); };
+    cont.appendChild(b);
+  }
+}
+pintarAvatares();
+
+function leerNombre() {
+  const n = $("nombre").value.trim();
+  if (!n) { $("error-inicio").textContent = "Pon tu nombre primero"; $("nombre").focus(); return null; }
+  localStorage.setItem("pc_nombre", n);
+  sessionStorage.setItem("pc_nombre", n);
+  sessionStorage.setItem("pc_avatar", miAvatar);
+  $("error-inicio").textContent = "";
+  return n;
+}
+
+$("solo").onclick = () => {
+  if (!leerNombre()) return;
+  rol = "solo";
+  aplicar(crearSala({ codigo: "SOLO", anfitrion: yo(), solo: true }));
+};
+
+$("crear-sala").onclick = () => {
+  if (!leerNombre()) return;
+  rol = "anfitrion";
+  const codigo = generarCodigoSala();
+  history.replaceState(null, "", `#${codigo}`);
+  iniciarRedAnfitrion(codigo);
+  aplicar(crearSala({ codigo, anfitrion: yo() }));
+};
+
+$("unirse").onclick = () => {
+  if (!leerNombre()) return;
+  const codigo = normalizarCodigoSala($("codigo").value);
+  if (!codigo) { $("error-inicio").textContent = "El código son 5 letras"; return; }
+  history.replaceState(null, "", `#${codigo}`);
+  unirseComoInvitado(codigo);
+};
+$("codigo").addEventListener("keydown", (e) => { if (e.key === "Enter") $("unirse").click(); });
+
+// ---------------------------------------------------------------------------
+// Red: anfitrión
+// ---------------------------------------------------------------------------
+function iniciarRedAnfitrion(codigo) {
+  net = conectar(codigo);
+  if (!net) return;
+  net.alEntrar((peer) => net.enviar("hola", yo(), peer));
+  net.on("hola", (datos, peer) => {
+    if (!estado) return;
+    const r = unirJugador(estado, datos);
+    if (r.error) return net.enviar("rechazo", { motivo: r.error }, peer);
+    peers.set(peer, datos.player_id);
+    aplicar(r.estado);
+    difundir(peer); // por si no hubo cambios, que reciba el estado igualmente
+  });
+  net.alSalir((peer) => {
+    const pid = peers.get(peer);
+    peers.delete(peer);
+    if (pid && estado) aplicar(desconectarJugador(estado, pid));
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Red: invitado
+// ---------------------------------------------------------------------------
+function unirseComoInvitado(codigo, estadoGuardado = null) {
+  rol = "invitado";
+  estado = estadoGuardado;
+  net = conectar(codigo);
+  if (!net) return;
+  mostrar("p-sala");
+  pintarSalaEsperando(codigo);
+  net.alEntrar((peer) => net.enviar("hola", yo(), peer));
+  net.on("estado", (datos, peer) => {
+    clearTimeout(esperaSala);
+    peerAnfitrion = peer;
+    avisoRed(null);
+    const antes = estado;
+    estado = recibirEstado(estado, datos, Date.now());
+    if (estado !== antes) { guardar(); pintar(); }
+  });
+  net.on("rechazo", ({ motivo } = {}) => {
+    salir();
+    $("error-inicio").textContent = motivo || "No has podido entrar en la sala";
+  });
+  net.alSalir((peer) => {
+    if (peer === peerAnfitrion) avisoRed("El anfitrión se ha desconectado. Esperando a que vuelva…");
+  });
+  clearTimeout(esperaSala);
+  esperaSala = setTimeout(() => {
+    if (!estado || estado.codigo !== codigo) {
+      salir();
+      $("error-inicio").textContent = "No encuentro esa sala. Revisa el código o pide al anfitrión que la tenga abierta.";
+    }
+  }, 20000);
+}
+
+function conectar(codigo) {
+  // Importación dinámica: el modo solitario no necesita cargar Trystero.
+  const cola = [];
+  let real = null;
+  const proxy = {
+    enviar: (...a) => (real ? real.enviar(...a) : cola.push(["enviar", a])),
+    on: (...a) => (real ? real.on(...a) : cola.push(["on", a])),
+    alEntrar: (...a) => (real ? real.alEntrar(...a) : cola.push(["alEntrar", a])),
+    alSalir: (...a) => (real ? real.alSalir(...a) : cola.push(["alSalir", a])),
+    salir: () => real?.salir(),
+  };
+  import("./net.js").then(({ conectarSala }) => {
+    real = conectarSala(codigo);
+    for (const [m, a] of cola) real[m](...a);
+  }).catch((e) => {
+    console.error(e);
+    $("error-inicio").textContent = "No se ha podido conectar. Revisa tu conexión.";
+    salir();
+  });
+  return proxy;
+}
+
+function avisoRed(texto) {
+  $("aviso-red").hidden = !texto;
+  $("aviso-red").textContent = texto ?? "";
+  $("aviso-sala").textContent = texto ?? (estado?.aviso ?? "");
+}
+
+function salir() {
+  net?.salir();
+  net = null;
+  rol = null;
+  estado = null;
+  peerAnfitrion = null;
+  peers.clear();
+  clearTimeout(temporizadorPresentacion);
+  clearTimeout(esperaSala);
+  decidiendo = creando = false;
+  guardar();
+  history.replaceState(null, "", location.pathname);
+  mostrar("p-inicio");
+}
+$("salir-sala").onclick = () => { if (rol !== "anfitrion" || confirm("Si sales, la sala se cierra para todos. ¿Salir?")) salir(); };
+$("salir-final").onclick = () => salir();
+
+// ---------------------------------------------------------------------------
+// Sala de espera
+// ---------------------------------------------------------------------------
+document.querySelectorAll("#config .opciones").forEach((grupo) => {
+  grupo.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || rol === "invitado" || !estado) return;
+    aplicar(cambiarConfig(estado, { [grupo.dataset.grupo]: grupo.dataset.grupo === "minutos" ? Number(b.dataset.valor) : b.dataset.valor }));
+  });
+});
+
+$("copiar").onclick = async () => {
+  const url = `${location.origin}${location.pathname}#${estado?.codigo ?? ""}`;
+  try { await navigator.clipboard.writeText(url); $("copiar").textContent = "¡Copiado!"; }
+  catch { prompt("Copia este enlace:", url); }
+  setTimeout(() => ($("copiar").textContent = "Copiar enlace para invitar"), 2000);
+};
+
+$("empezar").onclick = () => empezarRonda();
+
+function pintarSalaEsperando(codigo) {
+  $("codigo-sala").textContent = codigo;
+  $("bloque-codigo").hidden = false;
+  $("lista-jugadores").innerHTML = "<li>Conectando con la sala…</li>";
+  $("config").hidden = true;
+  $("empezar").hidden = true;
+  $("esperando").hidden = false;
+}
+
+function pintarSala() {
+  const manda = rol !== "invitado";
+  $("bloque-codigo").hidden = estado.solo;
+  $("codigo-sala").textContent = estado.codigo;
+  $("titulo-sala").textContent = estado.solo ? "Configura tu cita" : `Jugadores (${conectados(estado).length}/6)`;
+  const ul = $("lista-jugadores");
+  ul.hidden = estado.solo;
+  ul.innerHTML = "";
+  for (const j of estado.jugadores) {
+    const li = document.createElement("li");
+    li.className = j.conectado ? "" : "off";
+    li.innerHTML = `<span class="av"></span><span class="nom"></span><span class="etq"></span>`;
+    li.querySelector(".av").textContent = j.avatar;
+    li.querySelector(".nom").textContent = j.nombre + (j.player_id === playerId ? " (tú)" : "");
+    li.querySelector(".etq").textContent = j.player_id === estado.anfitrion ? "anfitrión" : (j.conectado ? "" : "desconectado");
+    ul.appendChild(li);
+  }
+  $("config").hidden = false;
+  for (const grupo of document.querySelectorAll("#config .opciones")) {
+    for (const b of grupo.querySelectorAll("button")) {
+      b.classList.toggle("sel", String(estado.config[grupo.dataset.grupo]) === b.dataset.valor);
+      b.disabled = !manda;
+    }
+  }
+  const p = puedeEmpezar(estado);
+  $("empezar").hidden = !manda;
+  $("empezar").disabled = !p.ok;
+  $("empezar").textContent = p.ok ? "Empezar" : p.motivo;
+  $("esperando").hidden = manda;
+  $("aviso-sala").textContent = estado.aviso ?? "";
+}
+
+// ---------------------------------------------------------------------------
+// Flujo del anfitrión (también en solitario)
+// ---------------------------------------------------------------------------
+async function empezarRonda() {
+  if (rol === "invitado" || creando) return;
+  const e = iniciarPresentacion(estado);
+  if (e === estado) return;
+  aplicar(e);
+  creando = true;
+  try {
+    const sesion = await api.crearPersonaje({ genero: estado.config.genero, tono: estado.config.tono });
+    aplicar(ponerPersonaje(estado, sesion));
+    programarChat();
+  } catch (err) {
+    aplicar(fallarPresentacion(estado, err.message || "No se ha podido crear el personaje. Prueba otra vez."));
+  } finally {
+    creando = false;
+  }
+}
+
+function programarChat(espera = DURACION_PRESENTACION_MS) {
+  clearTimeout(temporizadorPresentacion);
+  temporizadorPresentacion = setTimeout(() => aplicar(iniciarChat(estado, Date.now())), espera);
+}
+
+async function decidir() {
+  if (rol === "invitado" || decidiendo || estado?.fase !== "pensando") return;
+  decidiendo = true;
+  let d;
+  try {
+    d = await api.decidir({ session_id: estado.sesion.session_id, jugadores: jugadoresParaDecidir(estado) });
+  } catch {
+    d = { elegido: "nadie", mensaje_final: "uf se me ha muerto el movil justo ahora… otro dia", valoraciones: [], ficha: null };
+  }
+  decidiendo = false;
+  aplicar(ponerResultado(estado, d));
+}
+
+$("revancha").onclick = () => { if (rol !== "invitado") aplicar(revancha(estado)); };
+
+// Reloj común: lo mira todo el mundo; solo el anfitrión cambia de fase.
+setInterval(() => {
+  if (!estado) return;
+  if (estado.fase === "chat") {
+    tic();
+    if (rol !== "invitado" && Date.now() >= estado.finChat) aplicar(terminarChat(estado));
+  }
+  if (estado.fase === "pensando") decidir();
+}, 250);
+
+// El anfitrión reenvía el estado de vez en cuando (corrige relojes y mensajes perdidos).
+setInterval(() => difundir(), 5000);
+
+// ---------------------------------------------------------------------------
+// Pintar según la fase
+// ---------------------------------------------------------------------------
 function mostrar(id) {
   document.querySelectorAll(".pantalla").forEach((p) => p.classList.toggle("activa", p.id === id));
 }
 
-// --- Inicio ----------------------------------------------------------------
-document.querySelectorAll(".opciones").forEach((grupo) => {
-  grupo.addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    grupo.querySelectorAll("button").forEach((x) => x.classList.toggle("sel", x === b));
-    opciones[grupo.dataset.grupo] = b.dataset.valor;
-  });
-});
-
-$("empezar").onclick = async () => {
-  const nombre = $("nombre").value.trim();
-  if (!nombre) { $("error-inicio").textContent = "Pon tu nombre primero"; return; }
-  localStorage.setItem("pc_nombre", nombre);
-  $("error-inicio").textContent = "";
-  $("empezar").disabled = true;
-  $("empezar").textContent = "Buscando a alguien…";
-  try {
-    sesion = await api.crearPersonaje({ genero: opciones.genero, tono: opciones.tono });
-    empezarChat();
-  } catch (e) {
-    $("error-inicio").textContent = e.message || "No se ha podido crear la cita. Prueba otra vez.";
-  } finally {
-    $("empezar").disabled = false;
-    $("empezar").textContent = "Empezar la cita";
+function pintar() {
+  if (!estado) return mostrar("p-inicio");
+  switch (estado.fase) {
+    case "sala": pintarSala(); return mostrar("p-sala");
+    case "presentacion": pintarPresentacion(); return mostrar("p-presentacion");
+    case "chat": prepararChat(); return mostrar("p-chat");
+    case "pensando":
+      $("pensando-texto").textContent = `${estado.sesion?.personaje.nombre ?? "El personaje"} está leyendo todos los chats…`;
+      bloquearChat();
+      return mostrar("p-pensando");
+    case "revelacion": pintarFinal(); return mostrar("p-final");
   }
-};
+}
 
-// --- Chat ------------------------------------------------------------------
+function pintarPresentacion() {
+  const p = estado.sesion?.personaje;
+  $("pres-cargando").hidden = !!p;
+  $("pres-datos").hidden = !p;
+  if (!p) return;
+  $("pres-nombre").textContent = `${p.nombre}, ${p.edad}`;
+  $("pres-info").textContent = `${p.profesion} · ${p.ciudad}`;
+  $("pres-frase").textContent = p.frase_presentacion;
+  $("pres-cuenta").textContent = estado.solo ? "Empieza el chat…" : "Todos estáis viendo lo mismo. En nada empieza el chat…";
+}
+
+// ---------------------------------------------------------------------------
+// Chat (cada jugador habla SOLO con el personaje; se guarda para reconectar)
+// ---------------------------------------------------------------------------
+let chatDe = null;        // session_id del chat que hay pintado
+let historial = [];       // [{ rol: "yo"|"el"|"info", texto }]
+let cola = crearCola();
+let ultimoEnvio = 0;
+let avisoUltimoMinuto = false;
+
+const claveChat = () => `pc_chat_${estado.sesion.session_id}`;
+
+function prepararChat() {
+  const sid = estado.sesion.session_id;
+  if (chatDe === sid) return;
+  chatDe = sid;
+  cola = crearCola();
+  avisoUltimoMinuto = false;
+  const p = estado.sesion.personaje;
+  $("p-nombre").textContent = `${p.nombre}, ${p.edad}`;
+  $("p-datos").textContent = `${p.profesion} · ${p.ciudad}`;
+  $("mensajes").innerHTML = "";
+  const guardado = JSON.parse(sessionStorage.getItem(claveChat()) || "null");
+  historial = guardado ?? [
+    { rol: "info", texto: `Has hecho match con ${p.nombre}. Tienes ${estado.config.minutos} minutos.` },
+    { rol: "el", texto: p.frase_presentacion },
+  ];
+  for (const m of historial) burbuja(m.texto, m.rol);
+  if (guardado) burbuja("Has vuelto a la cita", "info");
+  ponerCara(historial.findLast?.((m) => m.emocion)?.emocion ?? "neutral");
+  $("texto").disabled = false;
+  $("enviar").disabled = false;
+  $("terminar").hidden = rol === "invitado";
+  $("terminar").textContent = estado.solo ? "Terminar ya" : "Terminar para todos";
+  tic();
+  setTimeout(() => $("texto").focus(), 50);
+}
+
+function bloquearChat() {
+  $("texto").disabled = true;
+  $("enviar").disabled = true;
+}
+
+function guardarChat(m) {
+  historial.push(m);
+  if (estado?.sesion) sessionStorage.setItem(claveChat(), JSON.stringify(historial));
+}
+
 function burbuja(texto, clase) {
-  const p = document.createElement("div");
-  p.className = "m " + clase;
-  p.textContent = texto;
-  $("mensajes").appendChild(p);
+  const d = document.createElement("div");
+  d.className = "m " + clase;
+  d.textContent = texto;
+  $("mensajes").appendChild(d);
   $("mensajes").scrollTop = $("mensajes").scrollHeight;
-  return p;
+  return d;
 }
 
 function ponerCara(emocion) {
@@ -75,64 +423,45 @@ function ponerCara(emocion) {
   setTimeout(() => cara.classList.remove("cambia"), 300);
 }
 
-function empezarChat() {
-  const p = sesion.personaje;
-  terminado = false;
-  cola = crearCola();
-  $("mensajes").innerHTML = "";
-  $("p-nombre").textContent = `${p.nombre}, ${p.edad}`;
-  $("p-datos").textContent = `${p.profesion} · ${p.ciudad}`;
-  ponerCara("neutral");
-  mostrar("p-chat");
-  burbuja(`Has hecho match con ${p.nombre}. Tienes ${opciones.minutos} minutos.`, "info");
-  burbuja(p.frase_presentacion, "el");
-
-  finChat = Date.now() + normalizarMinutos(opciones.minutos) * 60_000;
-  clearInterval(reloj);
-  reloj = setInterval(tic, 250);
-  tic();
-  $("texto").disabled = false;
-  $("texto").focus();
-}
-
 function tic() {
-  const queda = finChat - Date.now();
+  if (!estado?.finChat) return;
+  const queda = estado.finChat - Date.now();
   $("reloj").textContent = formatearReloj(queda);
   $("reloj").classList.toggle("aviso", queda <= 60_000);
-  if (queda <= 60_000 && !$("reloj").dataset.avisado) {
-    $("reloj").dataset.avisado = "1";
+  if (queda <= 60_000 && queda > 0 && !avisoUltimoMinuto) {
+    avisoUltimoMinuto = true;
     burbuja("¡Último minuto!", "info");
   }
-  if (queda <= 0) terminar();
+  if (queda <= 0) bloquearChat();
 }
 
 async function procesarCola() {
-  if (terminado) return;
+  if (estado?.fase !== "chat") return;
   const lote = cola.tomarLote();
   if (!lote) return;
+  const sid = estado.sesion.session_id;
   const escribiendo = burbuja("", "el escribiendo");
   escribiendo.innerHTML = "<span></span><span></span><span></span>";
   escribiendo.style.display = "none";
-  // Pequeño retraso antes de que aparezca "escribiendo…", como en una app real
-  const mostrarTimer = setTimeout(() => { escribiendo.style.display = ""; $("mensajes").scrollTop = 1e9; }, 700);
+  const t = setTimeout(() => { escribiendo.style.display = ""; $("mensajes").scrollTop = 1e9; }, 700);
 
-  const r = await api.responder({
-    session_id: sesion.session_id, player_id: playerId, nombre: localStorage.getItem("pc_nombre"), mensajes: lote,
-  });
+  const r = await api.responder({ session_id: sid, player_id: playerId, nombre: yo().nombre, mensajes: lote });
   await new Promise((ok) => setTimeout(ok, r.pausa_ms ?? 1000));
-  clearTimeout(mostrarTimer);
+  clearTimeout(t);
   escribiendo.remove();
-  if (!terminado) {
+  cola.terminar();
+  // Si mientras tanto se acabó la ronda, no pintamos nada
+  if (estado?.sesion?.session_id !== sid) return;
+  if (estado.fase === "chat" || r.texto) {
     burbuja(r.texto, "el");
+    guardarChat({ rol: "el", texto: r.texto, emocion: r.emocion });
     ponerCara(r.emocion);
   }
-  cola.terminar();
-  if (r.fin) return terminar();
   procesarCola();
 }
 
 function enviar() {
-  if (terminado) return;
+  if (estado?.fase !== "chat" || Date.now() >= estado.finChat) return;
   const v = validarMensaje($("texto").value);
   if (!v.ok) return;
   const espera = esperaParaEnviar(ultimoEnvio, Date.now());
@@ -144,6 +473,7 @@ function enviar() {
   $("texto").value = "";
   actualizarContador();
   burbuja(v.texto, "yo");
+  guardarChat({ rol: "yo", texto: v.texto });
   cola.añadir(v.texto);
   procesarCola();
 }
@@ -155,44 +485,45 @@ function actualizarContador() {
 $("enviar").onclick = enviar;
 $("texto").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); enviar(); } });
 $("texto").addEventListener("input", actualizarContador);
-$("terminar").onclick = () => { if (confirm("¿Terminar ya la cita?")) terminar(); };
+$("terminar").onclick = () => {
+  if (rol === "invitado") return;
+  if (confirm(estado.solo ? "¿Terminar ya la cita?" : "¿Terminar el chat para todos?")) aplicar(terminarChat(estado));
+};
 
-// --- Final -----------------------------------------------------------------
-async function terminar() {
-  if (terminado) return;
-  terminado = true;
-  clearInterval(reloj);
-  delete $("reloj").dataset.avisado;
-  $("texto").disabled = true;
-  $("pensando-texto").textContent = `${sesion.personaje.nombre} está pensando…`;
-  mostrar("p-pensando");
+// ---------------------------------------------------------------------------
+// Revelación
+// ---------------------------------------------------------------------------
+function pintarFinal() {
+  const r = estado.resultado;
+  const elegido = estado.jugadores.find((j) => j.player_id === r.elegido);
+  $("veredicto").textContent =
+    r.elegido === playerId ? "¡Te ha elegido! 💘"
+      : r.elegido === "nadie" ? "No se va con nadie 🫠"
+        : `Se va con ${elegido?.avatar ?? ""} ${elegido?.nombre ?? "otra persona"} 💔`;
+  $("mensaje-final").textContent = r.mensaje_final;
 
-  let d;
-  try {
-    d = await api.decidir({ session_id: sesion.session_id, jugadores: [{ player_id: playerId, nombre: localStorage.getItem("pc_nombre") }] });
-  } catch (e) {
-    $("pensando-texto").textContent = "No se ha podido saber la respuesta. Inténtalo con otra cita.";
-    setTimeout(() => mostrar("p-inicio"), 3000);
-    return;
+  const ol = $("ranking");
+  ol.innerHTML = "";
+  for (const v of ranking(estado)) {
+    const li = document.createElement("li");
+    li.className = v.player_id === playerId ? "yo" : "";
+    li.innerHTML = `<div class="fila1"><span class="av"></span><span class="nom"></span><span class="pts"></span></div>
+      <div class="det"><b>Lo mejor:</b> <span class="mej"></span></div>
+      <div class="det"><b>Lo peor:</b> <span class="peo"></span></div>`;
+    li.querySelector(".av").textContent = v.avatar;
+    li.querySelector(".nom").textContent = v.nombre + (v.elegido ? " 💘" : "");
+    li.querySelector(".pts").textContent = v.puntuacion;
+    li.querySelector(".mej").textContent = v.lo_mejor;
+    li.querySelector(".peo").textContent = v.lo_peor;
+    ol.appendChild(li);
   }
-  mostrarFinal(d);
-}
 
-function mostrarFinal(d) {
-  const yo = d.valoraciones.find((v) => v.player_id === playerId) ?? {};
-  $("veredicto").textContent = d.elegido === playerId ? "¡Tienes una cita! 💘"
-    : d.elegido === "nadie" ? "No se va con nadie 🫠" : "Te ha dado calabazas 💔";
-  $("mensaje-final").textContent = d.mensaje_final;
-  $("puntuacion").textContent = `${yo.puntuacion ?? 0}/100`;
-  $("lo-mejor").textContent = yo.lo_mejor ?? "—";
-  $("lo-peor").textContent = yo.lo_peor ?? "—";
-
-  const f = d.ficha ?? {};
+  const f = r.ficha ?? {};
   const filas = [
-    ["Nombre", `${f.nombre}, ${f.edad}`], ["Profesión", `${f.profesion} en ${f.ciudad}`],
+    ["Nombre", f.nombre ? `${f.nombre}, ${f.edad}` : "—"], ["Profesión", f.profesion ? `${f.profesion} en ${f.ciudad}` : "—"],
     ["Aficiones", f.aficiones], ["Le gusta", f.gustos], ["Odia", f.odia], ["Humor", f.humor],
-    ["Valores", f.valores], ["Líneas rojas", f.lineas_rojas], ["Secreto", f.secreto],
-    ["Busca", f.busca], ["Cita ideal", f.cita_ideal],
+    ["Forma de escribir", f.forma_escribir], ["Valores", f.valores], ["Líneas rojas", f.lineas_rojas],
+    ["Secreto", f.secreto], ["Busca", f.busca], ["Cita ideal", f.cita_ideal],
   ];
   const dl = $("ficha");
   dl.innerHTML = "";
@@ -201,7 +532,29 @@ function mostrarFinal(d) {
     const dd = document.createElement("dd"); dd.textContent = Array.isArray(v) ? v.join(", ") : (v ?? "—");
     dl.append(dt, dd);
   }
-  mostrar("p-final");
+  $("revancha").hidden = rol === "invitado";
+  $("esperando-revancha").hidden = rol !== "invitado";
 }
 
-$("otra").onclick = () => mostrar("p-inicio");
+// ---------------------------------------------------------------------------
+// Arranque: recuperar la partida si se recargó la pestaña, o entrar por enlace
+// ---------------------------------------------------------------------------
+(function arrancar() {
+  const codigoUrl = normalizarCodigoSala(location.hash.slice(1));
+  const guardada = JSON.parse(sessionStorage.getItem("pc_partida") || "null");
+  if (guardada?.estado && (guardada.rol === "solo" || guardada.estado.codigo === codigoUrl)) {
+    rol = guardada.rol;
+    if (rol === "invitado") return unirseComoInvitado(guardada.estado.codigo, guardada.estado);
+    if (rol === "anfitrion") iniciarRedAnfitrion(guardada.estado.codigo);
+    estado = guardada.estado;
+    // Retomar lo que estuviera a medias
+    if (estado.fase === "presentacion") {
+      if (estado.sesion) programarChat(1500);
+      else estado = fallarPresentacion(estado, "Se recargó la página mientras se creaba el personaje. Vuelve a empezar.");
+    }
+    aplicar({ ...estado, version: estado.version + 1 });
+    return;
+  }
+  if (codigoUrl) $("codigo").value = codigoUrl;
+  mostrar("p-inicio");
+})();

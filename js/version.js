@@ -1,7 +1,18 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 
 export const CHANGELOG = [
+  {
+    version: "0.3.0",
+    fecha: "2026-12-06",
+    cambios: [
+      "Fase 2: modo multijugador P2P con Trystero (WebRTC + relés de Nostr). Crear sala con código de 5 letras y unirse con el código o con el enlace.",
+      "Sala de espera de 2 a 6 jugadores con avatar; el anfitrión elige chico/chica/sorpresa, tono y tiempo (3-10 min) y controla reloj, fases y resultado.",
+      "Fases: sala, presentación común, chat con tiempo límite (cada uno solo ve su chat), «pensando» y revelación con la puntuación de todos.",
+      "Reconexión: al recargar la pestaña se recupera la sala y el chat. Revancha rápida con un personaje nuevo y la misma sala.",
+      "Se mantiene el modo en solitario.",
+    ],
+  },
   {
     version: "0.2.0",
     fecha: "2026-12-05",

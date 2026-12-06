@@ -2,9 +2,26 @@
 
 Juego de navegador multijugador: varios jugadores chatean **cada uno por separado** con el mismo personaje controlado por una IA e intentan convencerle para tener una cita. Cuando se acaba el tiempo, el personaje lee todas las conversaciones y decide con quién se va (o con nadie) y explica por qué.
 
-> Estado: **fase 1** — servidor de IA, tablas y una versión jugable para **un jugador**. El multijugador y el avatar 3D llegan en las siguientes fases.
+> Estado: **fase 2**: multijugador por salas (2-6 jugadores) y modo en solitario. El avatar 3D y los sonidos llegan en la fase 3.
 >
 > Jugar: <https://lowlie4.github.io/Tunder/>
+
+## Cómo se juega
+
+1. Escribe tu nombre y elige avatar.
+2. **Crear sala**: te da un código de 5 letras (y un enlace para invitar). Tus amigos pulsan **Unirse** con ese código.
+3. El anfitrión elige si queréis una chica, un chico o sorpresa, el tono (suave/picante) y el tiempo (3-10 min), y pulsa **Empezar**.
+4. El personaje se presenta a todos y empieza el chat: **cada uno chatea a solas con él** y nadie ve los chats de los demás.
+5. Al acabar el tiempo el personaje lee todas las conversaciones, anuncia con quién se va (o con nadie) y se ven las puntuaciones, lo mejor y lo peor de cada uno y su ficha secreta.
+6. **Revancha**: el anfitrión puede empezar otra ronda con un personaje nuevo en la misma sala.
+
+También puedes **jugar en solitario** sin crear sala.
+
+### Multijugador
+- Es P2P: los navegadores se conectan entre sí (WebRTC) y usan relés públicos de Nostr solo para encontrarse. No hay servidor de juego.
+- El **anfitrión manda**: reloj, fases y llamada final a la IA. Si el anfitrión cierra la pestaña, la partida se queda esperando hasta que vuelva (si recarga, se recupera).
+- Si un invitado recarga la pestaña, vuelve a la sala y recupera su chat.
+- Para probar con varios jugadores en el mismo ordenador, usa pestañas distintas (cada pestaña es un jugador).
 
 ## Cómo funciona
 
@@ -66,9 +83,10 @@ node --test tests/*.test.mjs
 ## Estructura
 
 ```
-index.html     juego (versión de un jugador)
+index.html     juego (pantallas: inicio, sala, presentación, chat, revelación)
 css/           estilos
-js/            cliente (main, config, api, reglas puras, versión)
+js/            cliente: main (interfaz), game y online (reglas puras), net (Trystero), api, config, versión
+vendor/        three.module.js (0.160) y trystero.mjs (0.27, Nostr) con sus licencias
 supabase/      Edge Function «cita» y migraciones SQL
 tests/         tests de la lógica pura
 pruebas/       páginas de prueba locales (no se suben al repositorio)

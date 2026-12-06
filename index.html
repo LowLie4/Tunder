@@ -6,6 +6,9 @@
 <title>Primera Cita</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29S3 20.5 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20.5 16 29 16 29z' fill='%23ff5a78'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/estilo.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "trystero": "./vendor/trystero.mjs" } }
+</script>
 </head>
 <body>
 <main class="app">
@@ -14,30 +17,73 @@
   <section id="p-inicio" class="pantalla activa">
     <div class="tarjeta">
       <h1>Primera Cita</h1>
-      <p class="sub">Chatea con alguien que no conoces y consigue una cita antes de que se acabe el tiempo.</p>
+      <p class="sub">Chatea a solas con alguien que no conoces y consigue la cita antes que tus amigos.</p>
       <label for="nombre">Tu nombre</label>
       <input id="nombre" type="text" maxlength="24" placeholder="¿Cómo te llamas?" autocomplete="nickname">
-      <label>Quieres quedar con…</label>
-      <div class="opciones" data-grupo="genero">
-        <button data-valor="chica">Una chica</button>
-        <button data-valor="chico">Un chico</button>
-        <button data-valor="sorpresa" class="sel">Sorpresa</button>
+      <label>Tu avatar</label>
+      <div class="avatares" id="avatares"></div>
+
+      <button id="crear-sala" class="boton">Crear sala</button>
+      <div class="unirse">
+        <input id="codigo" type="text" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button id="unirse" class="boton sec">Unirse</button>
       </div>
-      <label>Tono</label>
-      <div class="opciones" data-grupo="tono">
-        <button data-valor="suave">Suave</button>
-        <button data-valor="picante" class="sel">Picante</button>
-      </div>
-      <label>Tiempo</label>
-      <div class="opciones" data-grupo="minutos">
-        <button data-valor="3">3 min</button>
-        <button data-valor="5" class="sel">5 min</button>
-        <button data-valor="10">10 min</button>
-      </div>
-      <button id="empezar" class="boton">Empezar la cita</button>
+      <button id="solo" class="boton enlace">Jugar en solitario</button>
       <p id="error-inicio" class="error"></p>
     </div>
     <p class="version" id="version"></p>
+  </section>
+
+  <!-- Sala de espera -->
+  <section id="p-sala" class="pantalla">
+    <div class="tarjeta">
+      <div id="bloque-codigo">
+        <p class="sub" style="margin:0">Código de la sala</p>
+        <div class="codigo-grande" id="codigo-sala">-----</div>
+        <button id="copiar" class="boton enlace" style="margin-top:4px">Copiar enlace para invitar</button>
+      </div>
+      <h2 id="titulo-sala">Jugadores</h2>
+      <ul class="jugadores" id="lista-jugadores"></ul>
+
+      <div id="config">
+        <label>Quieres quedar con…</label>
+        <div class="opciones" data-grupo="genero">
+          <button data-valor="chica">Una chica</button>
+          <button data-valor="chico">Un chico</button>
+          <button data-valor="sorpresa">Sorpresa</button>
+        </div>
+        <label>Tono</label>
+        <div class="opciones" data-grupo="tono">
+          <button data-valor="suave">Suave</button>
+          <button data-valor="picante">Picante</button>
+        </div>
+        <label>Tiempo de chat</label>
+        <div class="opciones" data-grupo="minutos">
+          <button data-valor="3">3 min</button>
+          <button data-valor="5">5 min</button>
+          <button data-valor="7">7 min</button>
+          <button data-valor="10">10 min</button>
+        </div>
+      </div>
+      <p id="aviso-sala" class="error"></p>
+      <button id="empezar" class="boton">Empezar</button>
+      <p id="esperando" class="sub centro">Esperando a que el anfitrión empiece…</p>
+      <button id="salir-sala" class="boton enlace">Salir</button>
+    </div>
+  </section>
+
+  <!-- Presentación -->
+  <section id="p-presentacion" class="pantalla">
+    <div class="tarjeta presentacion">
+      <div class="cara grande" id="cara-presentacion">🙂</div>
+      <p id="pres-cargando" class="sub centro">Buscando a alguien interesante…</p>
+      <div id="pres-datos">
+        <h2 id="pres-nombre"></h2>
+        <p class="sub" id="pres-info"></p>
+        <p class="m el" id="pres-frase"></p>
+        <p class="sub centro" id="pres-cuenta">Prepárate…</p>
+      </div>
+    </div>
   </section>
 
   <!-- Chat -->
@@ -50,6 +96,7 @@
       </div>
       <div class="reloj" id="reloj">5:00</div>
     </div>
+    <div class="aviso-red" id="aviso-red" hidden></div>
     <div class="tarjeta mensajes" id="mensajes" aria-live="polite"></div>
     <div class="tarjeta" style="padding:0">
       <div class="barra">
@@ -66,7 +113,7 @@
   <!-- Pensando -->
   <section id="p-pensando" class="pantalla">
     <div class="tarjeta pensando">
-      <div class="cara">🤔</div>
+      <div class="cara grande latiendo">🤔</div>
       <p id="pensando-texto">Está pensando…</p>
     </div>
   </section>
@@ -76,12 +123,13 @@
     <div class="tarjeta revelacion">
       <div class="veredicto" id="veredicto"></div>
       <p class="final" id="mensaje-final"></p>
-      <div class="punt" id="puntuacion"></div>
-      <p><strong>Lo mejor:</strong> <span id="lo-mejor"></span></p>
-      <p><strong>Lo peor:</strong> <span id="lo-peor"></span></p>
+      <h2>Puntuaciones</h2>
+      <ol class="ranking" id="ranking"></ol>
       <h2>La ficha secreta</h2>
       <dl class="ficha" id="ficha"></dl>
-      <button id="otra" class="boton">Otra cita</button>
+      <button id="revancha" class="boton">Revancha con otra persona</button>
+      <p id="esperando-revancha" class="sub centro">El anfitrión puede pedir la revancha.</p>
+      <button id="salir-final" class="boton enlace">Salir</button>
     </div>
   </section>
 

@@ -72,3 +72,32 @@ input[type=text]:focus { border-color: var(--rosa); }
 .pensando { text-align: center; font-size: 20px; padding: 40px 10px; }
 .pensando .cara { margin: 0 auto 16px; width: 90px; height: 90px; font-size: 52px; animation: latir 1.4s infinite; }
 .version { text-align: center; color: #fffc; font-size: 12px; }
+
+/* --- Fase 2: salas --------------------------------------------------- */
+.avatares { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.avatares button { font-size: 26px; padding: 6px 0; border-radius: 12px; border: 2px solid #e6dff0; background: #fff; cursor: pointer; }
+.avatares button.sel { border-color: var(--rosa); background: #ffe8ee; }
+.unirse { display: flex; gap: 8px; margin-top: 10px; }
+.unirse input { flex: 1; text-transform: uppercase; letter-spacing: 4px; text-align: center; font-weight: 700; padding: 12px; border-radius: 16px; border: 2px solid #e6dff0; }
+.unirse .boton { width: auto; margin: 0; padding: 12px 20px; }
+.boton.enlace { background: none; color: var(--rosa); border: none; margin-top: 8px; padding: 8px; text-decoration: underline; }
+.codigo-grande { font-size: 44px; font-weight: 800; letter-spacing: 10px; text-align: center; color: var(--rosa); }
+#bloque-codigo { text-align: center; margin-bottom: 8px; }
+.jugadores { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.jugadores li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #f7f3fa; border-radius: 14px; }
+.jugadores li .av { font-size: 24px; }
+.jugadores li.off { opacity: .45; }
+.jugadores li .etq { margin-left: auto; font-size: 12px; color: var(--suave); }
+.opciones button:disabled { cursor: default; opacity: .8; }
+.centro { text-align: center; }
+.presentacion { text-align: center; }
+.presentacion .m.el { max-width: 100%; margin: 12px auto; font-size: 18px; }
+.cara.grande { width: 100px; height: 100px; font-size: 58px; margin: 6px auto 12px; }
+.latiendo { animation: latir 1.4s infinite; }
+.aviso-red { background: #fff3cd; color: #7a5a00; border-radius: 14px; padding: 8px 12px; font-size: 14px; text-align: center; }
+.ranking { padding: 0; margin: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.ranking li { background: #f7f3fa; border-radius: 16px; padding: 10px 12px; }
+.ranking li.yo { outline: 2px solid var(--rosa); }
+.ranking .fila1 { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.ranking .fila1 .pts { margin-left: auto; color: var(--rosa); font-size: 20px; }
+.ranking .det { font-size: 14px; color: #4b4257; margin-top: 4px; }

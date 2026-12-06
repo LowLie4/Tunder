@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  crearSala, unirJugador, desconectarJugador, cambiarConfig, puedeEmpezar, iniciarPresentacion,
+  ponerPersonaje, iniciarChat, terminarChat, ponerResultado, revancha, paraEnviar, recibirEstado,
+  fallarPresentacion, ranking, jugadoresParaDecidir, MAX_JUGADORES,
+} from "../js/online.js";
+
+const anfi = { player_id: "j_host", nombre: "Ana", avatar: "🦊" };
+const sala = () => crearSala({ codigo: "ABCDE", anfitrion: anfi, config: { minutos: 5 } });
+const sesion = { session_id: "s1", personaje: { nombre: "Nerea" } };
+
+test("unirse, reconectar y nombres únicos", () => {
+  let e = sala();
+  e = unirJugador(e, { player_id: "j_b", nombre: "ana", avatar: "🐼" }).estado;
+  assert.equal(e.jugadores.length, 2);
+  assert.equal(e.jugadores[1].nombre, "ana (2)");
+  e = desconectarJugador(e, "j_b");
+  assert.equal(e.jugadores[1].conectado, false);
+  e = unirJugador(e, { player_id: "j_b", nombre: "Bea" }).estado;
+  assert.equal(e.jugadores.length, 2, "reconectar no duplica");
+  assert.equal(e.jugadores[1].conectado, true);
+  assert.equal(e.jugadores[1].nombre, "Bea");
+});
+
+test("sala llena y partida en curso", () => {
+  let e = sala();
+  for (let i = 1; i < MAX_JUGADORES; i++) e = unirJugador(e, { player_id: "j_" + i, nombre: "J" + i }).estado;
+  assert.match(unirJugador(e, { player_id: "j_x", nombre: "X" }).error, /llena/);
+
+  let f = unirJugador(sala(), { player_id: "j_b", nombre: "Bea" }).estado;
+  f = iniciarPresentacion(f);
+  assert.match(unirJugador(f, { player_id: "j_c", nombre: "Carl" }).error, /empezado/);
+  // Pero quien ya estaba puede volver
+  f = desconectarJugador(f, "j_b");
+  assert.equal(unirJugador(f, { player_id: "j_b", nombre: "otro" }).error, undefined);
+  assert.equal(unirJugador(f, { player_id: "j_b", nombre: "otro" }).estado.jugadores[1].nombre, "Bea");
+});
+
+test("mínimo de 2 jugadores salvo en solitario", () => {
+  assert.equal(puedeEmpezar(sala()).ok, false);
+  assert.equal(puedeEmpezar(crearSala({ codigo: "SOLOO", anfitrion: anfi, solo: true })).ok, true);
+  const e = unirJugador(sala(), { player_id: "j_b", nombre: "Bea" }).estado;
+  assert.equal(puedeEmpezar(e).ok, true);
+  assert.equal(puedeEmpezar(desconectarJugador(e, "j_b")).ok, false);
+});
+
+test("config solo cambia en la sala y se normaliza", () => {
+  let e = cambiarConfig(sala(), { minutos: 30, tono: "suave", genero: "x" });
+  assert.deepEqual(e.config, { genero: "sorpresa", tono: "suave", minutos: 10 });
+  e = iniciarPresentacion(unirJugador(e, { player_id: "j_b", nombre: "B" }).estado);
+  assert.equal(cambiarConfig(e, { minutos: 3 }).config.minutos, 10);
+});
+
+test("ciclo completo de fases y revancha", () => {
+  let e = unirJugador(sala(), { player_id: "j_b", nombre: "Bea" }).estado;
+  e = iniciarPresentacion(e);
+  assert.equal(e.fase, "presentacion");
+  assert.equal(iniciarChat(e, 0).fase, "presentacion", "sin personaje no hay chat");
+  e = iniciarChat(ponerPersonaje(e, sesion), 1000);
+  assert.equal(e.fase, "chat");
+  assert.equal(e.finChat, 1000 + 5 * 60_000);
+  assert.equal(ponerResultado(e, {}).fase, "chat", "no se salta fases");
+  e = terminarChat(e);
+  e = ponerResultado(e, { elegido: "j_b", mensaje_final: "x", valoraciones: [{ player_id: "j_host", puntuacion: 10 }, { player_id: "j_b", puntuacion: 90 }] });
+  assert.equal(e.fase, "revelacion");
+  assert.deepEqual(ranking(e).map((r) => [r.nombre, r.elegido]), [["Bea", true], ["Ana", false]]);
+  assert.deepEqual(jugadoresParaDecidir(e).map((j) => j.player_id), ["j_host", "j_b"]);
+  const v = e.version;
+  e = revancha(e);
+  assert.equal(e.fase, "sala");
+  assert.equal(e.ronda, 2);
+  assert.equal(e.sesion, null);
+  assert.ok(e.version > v);
+});
+
+test("si falla la creación del personaje se vuelve a la sala con aviso", () => {
+  let e = iniciarPresentacion(unirJugador(sala(), { player_id: "j_b", nombre: "Bea" }).estado);
+  e = fallarPresentacion(e, "no hay cupo");
+  assert.equal(e.fase, "sala");
+  assert.equal(e.aviso, "no hay cupo");
+});
+
+test("envío con tiempo restante y recepción que ignora estados viejos", () => {
+  let e = iniciarChat(ponerPersonaje(iniciarPresentacion(unirJugador(sala(), { player_id: "j_b", nombre: "Bea" }).estado), sesion), 0);
+  const enviado = paraEnviar(e, 60_000); // en el anfitrión quedan 4 min
+  assert.equal(enviado.finChat, undefined);
+  assert.equal(enviado.restanteMs, 4 * 60_000);
+  // El invitado tiene otro reloj
+  const local = recibirEstado(null, enviado, 5_000_000);
+  assert.equal(local.finChat, 5_000_000 + 4 * 60_000);
+  // Un estado más viejo no lo pisa
+  const viejo = { ...enviado, version: enviado.version - 1, fase: "presentacion" };
+  assert.equal(recibirEstado(local, viejo, 0), local);
+  // Basura no rompe nada
+  assert.equal(recibirEstado(local, { fase: "nada" }, 0), local);
+  // Una ronda nueva siempre gana aunque la versión sea menor
+  const nueva = { ...enviado, ronda: 2, version: 1, fase: "sala", restanteMs: null };
+  assert.equal(recibirEstado(local, nueva, 0).fase, "sala");
+});
