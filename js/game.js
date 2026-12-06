@@ -77,3 +77,20 @@ export function normalizarMinutos(v) {
 export const CARAS = {
   feliz: "😊", risa: "😂", sonrojo: "😳", neutral: "🙂", aburrido: "😑", molesto: "😠", sorpresa: "😮",
 };
+
+/** Número de fotos de perfil por género en assets/fotos/ (chica-1.webp … chico-5.webp). */
+export const FOTOS_POR_GENERO = 5;
+
+/**
+ * Foto de perfil del personaje. Depende solo del género y del session_id,
+ * así todos los jugadores ven la misma foto para el mismo personaje.
+ */
+export function rutaFoto(genero, sessionId) {
+  const g = genero === "chico" ? "chico" : "chica";
+  let h = 0;
+  for (const c of String(sessionId ?? "")) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `assets/fotos/${g}-${(h % FOTOS_POR_GENERO) + 1}.webp`;
+}
+
+/** Inicial para la foto de reserva (si no hay imagen). */
+export const inicial = (nombre) => (String(nombre ?? "").trim()[0] ?? "?").toUpperCase();

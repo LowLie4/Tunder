@@ -1,4 +1,4 @@
-# Primera Cita — normas del proyecto
+# Tunder — normas del proyecto
 
 Juego de navegador multijugador: varios jugadores chatean **cada uno por separado** con el mismo personaje controlado por una IA e intentan conseguir una cita. Al acabar el tiempo, la IA lee todas las conversaciones y decide con quién se va (o con nadie).
 

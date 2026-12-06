@@ -1,4 +1,4 @@
-# 💘 Primera Cita
+# 💘 Tunder
 
 Juego de navegador multijugador: varios jugadores chatean **cada uno por separado** con el mismo personaje controlado por una IA e intentan convencerle para tener una cita. Cuando se acaba el tiempo, el personaje lee todas las conversaciones y decide con quién se va (o con nadie) y explica por qué.
 
@@ -85,6 +85,7 @@ node --test tests/*.test.mjs
 ## Estructura
 
 ```
+assets/fotos/  fotos de perfil del personaje (ver LEEME.md)
 index.html     juego (pantallas: inicio, sala, presentación, chat, revelación)
 css/           estilos
 js/            cliente: main (interfaz), game y online (reglas puras), net (Trystero), api, config, versión

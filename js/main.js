@@ -1,11 +1,11 @@
-// Primera Cita — estados, interfaz y unión de todo.
+// Tunder — estados, interfaz y unión de todo.
 // Roles: "solo" (sin red), "anfitrion" (manda: reloj, fases, IA) e "invitado" (envía sus
 // mensajes al personaje y dibuja el estado que recibe del anfitrión).
 import { URL_FUNCION } from "./config.js";
 import { crearClienteApi } from "./api.js";
 import {
   CARAS, crearCola, esperaParaEnviar, formatearReloj, generarCodigoSala, generarIdJugador,
-  LONGITUD_MENSAJE, normalizarCodigoSala, validarMensaje,
+  inicial, LONGITUD_MENSAJE, normalizarCodigoSala, rutaFoto, validarMensaje,
 } from "./game.js";
 import {
   AVATARES, cambiarConfig, conectados, crearSala, desconectarJugador, DURACION_PRESENTACION_MS,
@@ -30,6 +30,20 @@ $("version").textContent = `v${VERSION}`;
 
 // El nombre de ESTA pestaña va en sessionStorage; localStorage solo rellena el campo la próxima vez.
 const yo = () => ({ player_id: playerId, nombre: sessionStorage.getItem("pc_nombre") || localStorage.getItem("pc_nombre") || "Anónimo", avatar: sessionStorage.getItem("pc_avatar") || miAvatar });
+
+/** Pone la foto de perfil del personaje (o su inicial sobre degradado si no hay imagen). */
+function ponerFoto(idImg, idReserva) {
+  const s = estado?.sesion;
+  const img = $(idImg);
+  $(idReserva).textContent = inicial(s?.personaje?.nombre);
+  if (!s) { img.classList.add("sin-foto"); return; }
+  const ruta = rutaFoto(s.personaje.genero, s.session_id);
+  if (img.dataset.ruta === ruta) return;
+  img.dataset.ruta = ruta;
+  img.classList.remove("sin-foto");
+  img.onerror = () => img.classList.add("sin-foto");
+  img.src = ruta;
+}
 
 // ---------------------------------------------------------------------------
 // Estado de la partida
@@ -241,7 +255,7 @@ $("salir-final").onclick = () => salir();
 // ---------------------------------------------------------------------------
 // Sala de espera
 // ---------------------------------------------------------------------------
-document.querySelectorAll("#config .opciones").forEach((grupo) => {
+document.querySelectorAll("#config .segmentos").forEach((grupo) => {
   grupo.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || rol === "invitado" || !estado) return;
@@ -261,6 +275,7 @@ $("empezar").onclick = () => empezarRonda();
 function pintarSalaEsperando(codigo) {
   $("codigo-sala").textContent = codigo;
   $("bloque-codigo").hidden = false;
+  $("titulo-sala").textContent = "Uniéndote…";
   $("lista-jugadores").innerHTML = "<li>Conectando con la sala…</li>";
   $("config").hidden = true;
   $("empezar").hidden = true;
@@ -271,9 +286,9 @@ function pintarSala() {
   const manda = rol !== "invitado";
   $("bloque-codigo").hidden = estado.solo;
   $("codigo-sala").textContent = estado.codigo;
-  $("titulo-sala").textContent = estado.solo ? "Configura tu cita" : `Jugadores (${conectados(estado).length}/6)`;
+  $("titulo-sala").textContent = estado.solo ? "Tu cita" : `Sala · ${conectados(estado).length}/6`;
   const ul = $("lista-jugadores");
-  ul.hidden = estado.solo;
+  ul.closest(".tarjeta").hidden = estado.solo;
   ul.innerHTML = "";
   for (const j of estado.jugadores) {
     const li = document.createElement("li");
@@ -285,7 +300,7 @@ function pintarSala() {
     ul.appendChild(li);
   }
   $("config").hidden = false;
-  for (const grupo of document.querySelectorAll("#config .opciones")) {
+  for (const grupo of document.querySelectorAll("#config .segmentos")) {
     for (const b of grupo.querySelectorAll("button")) {
       b.classList.toggle("sel", String(estado.config[grupo.dataset.grupo]) === b.dataset.valor);
       b.disabled = !manda;
@@ -366,7 +381,8 @@ function pintar() {
     case "presentacion": pintarPresentacion(); return mostrar("p-presentacion");
     case "chat": prepararChat(); return mostrar("p-chat");
     case "pensando":
-      $("pensando-texto").textContent = `${estado.sesion?.personaje.nombre ?? "El personaje"} está leyendo todos los chats…`;
+      $("pensando-texto").textContent = `${estado.sesion?.personaje.nombre ?? "El personaje"} está pensando…`;
+      ponerFoto("pensando-foto", "pensando-reserva");
       bloquearChat();
       return mostrar("p-pensando");
     case "revelacion": pintarFinal(); return mostrar("p-final");
@@ -379,9 +395,11 @@ function pintarPresentacion() {
   $("pres-datos").hidden = !p;
   if (!p) return;
   $("pres-nombre").textContent = `${p.nombre}, ${p.edad}`;
-  $("pres-info").textContent = `${p.profesion} · ${p.ciudad}`;
+  $("pres-trabajo").textContent = p.profesion;
+  $("pres-info").textContent = p.ciudad;
+  ponerFoto("pres-foto", "pres-reserva");
   $("pres-frase").textContent = p.frase_presentacion;
-  $("pres-cuenta").textContent = estado.solo ? "Empieza el chat…" : "Todos estáis viendo lo mismo. En nada empieza el chat…";
+  $("pres-cuenta").textContent = estado.solo ? "Empieza el chat…" : "Todos tenéis el mismo match. En nada empieza el chat…";
 }
 
 // ---------------------------------------------------------------------------
@@ -404,6 +422,8 @@ function prepararChat() {
   const p = estado.sesion.personaje;
   $("p-nombre").textContent = `${p.nombre}, ${p.edad}`;
   $("p-datos").textContent = `${p.profesion} · ${p.ciudad}`;
+  ponerFoto("chat-foto", "chat-reserva");
+  ponerEstado(false);
   $("mensajes").innerHTML = "";
   const guardado = JSON.parse(sessionStorage.getItem(claveChat()) || "null");
   historial = guardado ?? [
@@ -440,6 +460,11 @@ function burbuja(texto, clase) {
   return d;
 }
 
+function ponerEstado(escribiendo) {
+  $("p-estado").textContent = escribiendo ? "escribiendo…" : "en línea";
+  $("p-estado").classList.toggle("escribe", escribiendo);
+}
+
 function ponerCara(emocion) {
   const cara = $("cara");
   cara.textContent = CARAS[emocion] ?? CARAS.neutral;
@@ -450,7 +475,7 @@ function ponerCara(emocion) {
 function tic() {
   if (!estado?.finChat) return;
   const queda = estado.finChat - Date.now();
-  $("reloj").textContent = formatearReloj(queda);
+  $("reloj-txt").textContent = formatearReloj(queda);
   $("reloj").classList.toggle("aviso", queda <= 60_000);
   if (queda <= 60_000 && queda > 0 && !avisoUltimoMinuto) {
     avisoUltimoMinuto = true;
@@ -467,12 +492,13 @@ async function procesarCola() {
   const escribiendo = burbuja("", "el escribiendo");
   escribiendo.innerHTML = "<span></span><span></span><span></span>";
   escribiendo.style.display = "none";
-  const t = setTimeout(() => { escribiendo.style.display = ""; $("mensajes").scrollTop = 1e9; }, 700);
+  const t = setTimeout(() => { escribiendo.style.display = ""; ponerEstado(true); $("mensajes").scrollTop = 1e9; }, 700);
 
   const r = await api.responder({ session_id: sid, player_id: playerId, nombre: yo().nombre, mensajes: lote });
   await new Promise((ok) => setTimeout(ok, r.pausa_ms ?? 1000));
   clearTimeout(t);
   escribiendo.remove();
+  ponerEstado(false);
   cola.terminar();
   // Si mientras tanto se acabó la ronda, no pintamos nada
   if (estado?.sesion?.session_id !== sid) return;
@@ -520,10 +546,14 @@ $("terminar").onclick = () => {
 function pintarFinal() {
   const r = estado.resultado;
   const elegido = estado.jugadores.find((j) => j.player_id === r.elegido);
+  const gano = r.elegido === playerId;
   $("veredicto").textContent =
-    r.elegido === playerId ? "¡Te ha elegido! 💘"
-      : r.elegido === "nadie" ? "No se va con nadie 🫠"
-        : `Se va con ${elegido?.avatar ?? ""} ${elegido?.nombre ?? "otra persona"} 💔`;
+    gano ? "¡Es una cita!"
+      : r.elegido === "nadie" ? "No se va con nadie"
+        : `Se va con ${elegido?.nombre ?? "otra persona"}`;
+  $("final-cabecera").classList.toggle("gana", gano);
+  $("final-avatar").textContent = r.elegido === "nadie" ? "🫠" : (elegido?.avatar ?? "💔");
+  ponerFoto("final-foto", "final-reserva");
   $("mensaje-final").textContent = r.mensaje_final;
 
   const ol = $("ranking");
@@ -532,11 +562,13 @@ function pintarFinal() {
     const li = document.createElement("li");
     li.className = v.player_id === playerId ? "yo" : "";
     li.innerHTML = `<div class="fila1"><span class="av"></span><span class="nom"></span><span class="pts"></span></div>
+      <div class="barra-pts"><i style="width:0"></i></div>
       <div class="det"><b>Lo mejor:</b> <span class="mej"></span></div>
       <div class="det"><b>Lo peor:</b> <span class="peo"></span></div>`;
     li.querySelector(".av").textContent = v.avatar;
     li.querySelector(".nom").textContent = v.nombre + (v.elegido ? " 💘" : "");
     li.querySelector(".pts").textContent = v.puntuacion;
+    requestAnimationFrame(() => requestAnimationFrame(() => (li.querySelector(".barra-pts i").style.width = `${v.puntuacion}%`)));
     li.querySelector(".mej").textContent = v.lo_mejor;
     li.querySelector(".peo").textContent = v.lo_peor;
     ol.appendChild(li);

@@ -3,133 +3,197 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Primera Cita</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 29S3 20.5 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20.5 16 29 16 29z' fill='%23ff5a78'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ff3d7f">
+<title>Tunder</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff3d7f'/%3E%3Cstop offset='1' stop-color='%237c5cff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M16 29S3 20.5 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20.5 16 29 16 29z' fill='url(%23g)'/%3E%3Cpath d='M17.5 10l-5 8h3.5l-1.5 6 5.5-9h-3.5z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/estilo.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.js", "trystero": "./vendor/trystero.mjs" } }
 </script>
 </head>
 <body>
+
+<!-- Iconos SVG propios -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 32 32"><defs><linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3d7f"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs><path d="M16 29S3 20.5 3 11.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 13 3.5C29 20.5 16 29 16 29z" fill="url(#gl)"/><path d="M17.5 10l-5 8h3.5l-1.5 6 5.5-9h-3.5z" fill="#fff"/></symbol>
+  <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7-7-1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9v4l2.5 2.5M9 2h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-salir" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-ubicacion" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></symbol>
+  <symbol id="i-trabajo" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-corazon" viewBox="0 0 24 24"><path d="M12 21s-8-5.5-8-11.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8 3.5C20 15.5 12 21 12 21z" fill="currentColor"/></symbol>
+  <symbol id="i-solo" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-grupo" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="9" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 14.5a5 5 0 0 1 6 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
 <main class="app">
 
   <!-- Inicio -->
   <section id="p-inicio" class="pantalla activa">
-    <div class="tarjeta">
-      <h1>Primera Cita</h1>
-      <p class="sub">Chatea a solas con alguien que no conoces y consigue la cita antes que tus amigos.</p>
-      <label for="nombre">Tu nombre</label>
-      <input id="nombre" type="text" maxlength="24" placeholder="¿Cómo te llamas?" autocomplete="nickname">
-      <label>Tu avatar</label>
-      <div class="avatares" id="avatares"></div>
-
-      <button id="crear-sala" class="boton">Crear sala</button>
-      <div class="unirse">
-        <input id="codigo" type="text" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
-        <button id="unirse" class="boton sec">Unirse</button>
-      </div>
-      <button id="solo" class="boton enlace">Jugar en solitario</button>
-      <p id="error-inicio" class="error"></p>
+    <header class="marca">
+      <svg class="logo"><use href="#i-logo"/></svg>
+      <span class="nombre-marca">tunder</span>
+    </header>
+    <div class="hero">
+      <h1>Un match.<br><span class="degradado">Varios pretendientes.</span></h1>
+      <p>Chatea a solas con la misma persona que tus amigos. Al final, solo uno se lleva la cita.</p>
     </div>
+
+    <div class="tarjeta">
+      <label for="nombre" class="etiqueta">Tu nombre</label>
+      <input id="nombre" class="campo" type="text" maxlength="24" placeholder="¿Cómo te llamas?" autocomplete="nickname">
+      <span class="etiqueta">Tu avatar</span>
+      <div class="avatares" id="avatares"></div>
+    </div>
+
+    <button id="crear-sala" class="boton primario"><svg><use href="#i-grupo"/></svg>Crear sala</button>
+    <div class="unirse">
+      <input id="codigo" class="campo codigo" type="text" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button id="unirse" class="boton secundario">Unirse</button>
+    </div>
+    <button id="solo" class="boton fantasma"><svg><use href="#i-solo"/></svg>Jugar en solitario</button>
+    <p id="error-inicio" class="error"></p>
     <p class="version" id="version"></p>
   </section>
 
   <!-- Sala de espera -->
   <section id="p-sala" class="pantalla">
-    <div class="tarjeta">
-      <div id="bloque-codigo">
-        <p class="sub" style="margin:0">Código de la sala</p>
-        <div class="codigo-grande" id="codigo-sala">-----</div>
-        <button id="copiar" class="boton enlace" style="margin-top:4px">Copiar enlace para invitar</button>
-      </div>
-      <h2 id="titulo-sala">Jugadores</h2>
-      <ul class="jugadores" id="lista-jugadores"></ul>
+    <header class="barra-sup">
+      <button id="salir-sala" class="icono" aria-label="Salir"><svg><use href="#i-salir"/></svg></button>
+      <span class="titulo-barra" id="titulo-sala">Sala</span>
+      <span class="hueco"></span>
+    </header>
 
-      <div id="config">
-        <label>Quieres quedar con…</label>
-        <div class="opciones" data-grupo="genero">
-          <button data-valor="chica">Una chica</button>
-          <button data-valor="chico">Un chico</button>
+    <div class="desplazable">
+      <div class="tarjeta codigo-tarjeta" id="bloque-codigo">
+        <span class="etiqueta">Código de la sala</span>
+        <div class="codigo-grande" id="codigo-sala">-----</div>
+        <button id="copiar" class="chip"><svg><use href="#i-copiar"/></svg>Copiar enlace</button>
+      </div>
+
+      <div class="tarjeta">
+        <span class="etiqueta">Pretendientes</span>
+        <ul class="jugadores" id="lista-jugadores"></ul>
+      </div>
+
+      <div class="tarjeta" id="config">
+        <span class="etiqueta">Quieres quedar con…</span>
+        <div class="segmentos" data-grupo="genero">
+          <button data-valor="chica">Chica</button>
+          <button data-valor="chico">Chico</button>
           <button data-valor="sorpresa">Sorpresa</button>
         </div>
-        <label>Tono</label>
-        <div class="opciones" data-grupo="tono">
+        <span class="etiqueta">Tono</span>
+        <div class="segmentos" data-grupo="tono">
           <button data-valor="suave">Suave</button>
-          <button data-valor="picante">Picante</button>
+          <button data-valor="picante">Picante 🌶️</button>
         </div>
-        <label>Tiempo de chat</label>
-        <div class="opciones" data-grupo="minutos">
-          <button data-valor="3">3 min</button>
-          <button data-valor="5">5 min</button>
-          <button data-valor="7">7 min</button>
-          <button data-valor="10">10 min</button>
+        <span class="etiqueta">Tiempo de chat</span>
+        <div class="segmentos" data-grupo="minutos">
+          <button data-valor="3">3'</button>
+          <button data-valor="5">5'</button>
+          <button data-valor="7">7'</button>
+          <button data-valor="10">10'</button>
         </div>
       </div>
       <p id="aviso-sala" class="error"></p>
-      <button id="empezar" class="boton">Empezar</button>
-      <p id="esperando" class="sub centro">Esperando a que el anfitrión empiece…</p>
-      <button id="salir-sala" class="boton enlace">Salir</button>
+    </div>
+
+    <div class="pie">
+      <button id="empezar" class="boton primario"><svg><use href="#i-corazon"/></svg>Empezar</button>
+      <p id="esperando" class="nota"><span class="puntos"><i></i><i></i><i></i></span> Esperando a que el anfitrión empiece</p>
     </div>
   </section>
 
-  <!-- Presentación -->
+  <!-- Presentación (perfil del match) -->
   <section id="p-presentacion" class="pantalla">
-    <div class="tarjeta presentacion">
-      <div class="cara grande" id="cara-presentacion">🙂</div>
-      <p id="pres-cargando" class="sub centro">Buscando a alguien interesante…</p>
-      <div id="pres-datos">
-        <h2 id="pres-nombre"></h2>
-        <p class="sub" id="pres-info"></p>
-        <p class="m el" id="pres-frase"></p>
-        <p class="sub centro" id="pres-cuenta">Prepárate…</p>
-      </div>
+    <div id="pres-cargando" class="buscando">
+      <div class="radar"><svg class="logo"><use href="#i-logo"/></svg></div>
+      <p>Buscando a alguien interesante…</p>
     </div>
+    <div id="pres-datos" class="perfil">
+      <div class="insignia-match">¡Nuevo match!</div>
+      <div class="foto-perfil">
+        <img id="pres-foto" alt="">
+        <div class="foto-reserva" id="pres-reserva"></div>
+        <div class="foto-info">
+          <h2 id="pres-nombre"></h2>
+          <p><svg><use href="#i-trabajo"/></svg><span id="pres-trabajo"></span></p>
+          <p><svg><use href="#i-ubicacion"/></svg><span id="pres-info"></span></p>
+        </div>
+      </div>
+      <p class="bio" id="pres-frase"></p>
+      <p class="nota" id="pres-cuenta">Prepárate…</p>
+    </div>
+    <span id="cara-presentacion" hidden></span>
   </section>
 
   <!-- Chat -->
   <section id="p-chat" class="pantalla">
-    <div class="tarjeta cabecera">
-      <div class="cara" id="cara">🙂</div>
-      <div>
+    <header class="barra-chat">
+      <div class="mini-foto">
+        <img id="chat-foto" alt="">
+        <div class="foto-reserva" id="chat-reserva"></div>
+        <span class="emocion" id="cara">🙂</span>
+      </div>
+      <div class="quien">
         <div class="nombre" id="p-nombre"></div>
-        <div class="datos" id="p-datos"></div>
+        <div class="estado" id="p-estado">en línea</div>
+        <div class="datos" id="p-datos" hidden></div>
       </div>
-      <div class="reloj" id="reloj">5:00</div>
-    </div>
+      <div class="reloj" id="reloj"><svg><use href="#i-reloj"/></svg><span id="reloj-txt">5:00</span></div>
+    </header>
     <div class="aviso-red" id="aviso-red" hidden></div>
-    <div class="tarjeta mensajes" id="mensajes" aria-live="polite"></div>
-    <div class="tarjeta" style="padding:0">
-      <div class="barra">
-        <input id="texto" type="text" maxlength="300" placeholder="Escribe algo…" autocomplete="off" enterkeyhint="send">
-        <button id="enviar" aria-label="Enviar">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-7-7-1z"/></svg>
-        </button>
+    <div class="mensajes" id="mensajes" aria-live="polite"></div>
+    <div class="escritura">
+      <div class="caja-texto">
+        <input id="texto" type="text" maxlength="300" placeholder="Escribe un mensaje…" autocomplete="off" enterkeyhint="send">
+        <span class="contador" id="contador">0/300</span>
       </div>
-      <div class="contador" id="contador">0/300</div>
+      <button id="enviar" class="enviar" aria-label="Enviar"><svg><use href="#i-enviar"/></svg></button>
     </div>
-    <button id="terminar" class="boton sec" style="margin-top:0">Terminar ya</button>
+    <button id="terminar" class="boton fantasma pequeño">Terminar ya</button>
   </section>
 
   <!-- Pensando -->
   <section id="p-pensando" class="pantalla">
-    <div class="tarjeta pensando">
-      <div class="cara grande latiendo">🤔</div>
+    <div class="pensando">
+      <div class="foto-pulso">
+        <img id="pensando-foto" alt="">
+        <div class="foto-reserva" id="pensando-reserva"></div>
+      </div>
       <p id="pensando-texto">Está pensando…</p>
+      <p class="nota">Leyendo todos los chats para decidir con quién se va</p>
     </div>
   </section>
 
   <!-- Revelación -->
   <section id="p-final" class="pantalla">
-    <div class="tarjeta revelacion">
-      <div class="veredicto" id="veredicto"></div>
-      <p class="final" id="mensaje-final"></p>
-      <h2>Puntuaciones</h2>
-      <ol class="ranking" id="ranking"></ol>
-      <h2>La ficha secreta</h2>
-      <dl class="ficha" id="ficha"></dl>
-      <button id="revancha" class="boton">Revancha con otra persona</button>
-      <p id="esperando-revancha" class="sub centro">El anfitrión puede pedir la revancha.</p>
-      <button id="salir-final" class="boton enlace">Salir</button>
+    <div class="desplazable">
+      <div class="final-cabecera" id="final-cabecera">
+        <div class="pareja">
+          <div class="burbuja-foto"><img id="final-foto" alt=""><div class="foto-reserva" id="final-reserva"></div></div>
+          <div class="burbuja-foto avatar-final" id="final-avatar">🫠</div>
+        </div>
+        <div class="veredicto" id="veredicto"></div>
+      </div>
+      <blockquote class="final" id="mensaje-final"></blockquote>
+
+      <div class="tarjeta">
+        <span class="etiqueta">Puntuaciones</span>
+        <ol class="ranking" id="ranking"></ol>
+      </div>
+
+      <details class="tarjeta ficha-tarjeta">
+        <summary>Ver su ficha secreta</summary>
+        <dl class="ficha" id="ficha"></dl>
+      </details>
+    </div>
+    <div class="pie">
+      <button id="revancha" class="boton primario"><svg><use href="#i-corazon"/></svg>Revancha con otra persona</button>
+      <p id="esperando-revancha" class="nota">El anfitrión puede pedir la revancha</p>
+      <button id="salir-final" class="boton fantasma pequeño">Salir</button>
     </div>
   </section>
 

@@ -1,7 +1,17 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.3.1";
+export const VERSION = "0.4.0";
 
 export const CHANGELOG = [
+  {
+    version: "0.4.0",
+    fecha: "2026-12-06",
+    cambios: [
+      "El juego pasa a llamarse Tunder, con logo e iconos SVG propios.",
+      "Interfaz nueva con estilo de app de citas: tarjeta de perfil del match con foto, chat tipo mensajería con «escribiendo…» y emoción del personaje, ranking con barras y pantalla de «¡Es una cita!».",
+      "Fotos de perfil por género (assets/fotos/); si no hay foto se muestra la inicial sobre un degradado.",
+      "Corregido: los botones del anfitrión ya no se ven en los invitados.",
+    ],
+  },
   {
     version: "0.3.1",
     fecha: "2026-12-06",

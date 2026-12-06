@@ -66,3 +66,14 @@ test("reloj y minutos", async () => {
   assert.equal(normalizarMinutos(20), 10);
   assert.equal(normalizarMinutos("x"), 5);
 });
+
+test("foto de perfil estable por sesión y género", async () => {
+  const { rutaFoto, inicial } = await import("../js/game.js");
+  assert.equal(rutaFoto("chica", "abc"), rutaFoto("chica", "abc"));
+  assert.match(rutaFoto("chico", "x"), /^assets\/fotos\/chico-[1-5]\.webp$/);
+  assert.match(rutaFoto("otro", "x"), /^assets\/fotos\/chica-[1-5]\.webp$/);
+  const usadas = new Set(Array.from({ length: 200 }, (_, i) => rutaFoto("chica", "sesion-" + i)));
+  assert.equal(usadas.size, 5);
+  assert.equal(inicial(" nerea"), "N");
+  assert.equal(inicial(""), "?");
+});
