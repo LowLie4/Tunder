@@ -98,3 +98,12 @@ test("envío con tiempo restante y recepción que ignora estados viejos", () => 
   const nueva = { ...enviado, ronda: 2, version: 1, fase: "sala", restanteMs: null };
   assert.equal(recibirEstado(local, nueva, 0).fase, "sala");
 });
+
+test("TURN público y detección de fallos de conexión", async () => {
+  const { TURN_PUBLICO, esFalloConexion } = await import("../js/online.js");
+  assert.ok(TURN_PUBLICO[0].urls.every((u) => /^turns?:/.test(u)));
+  assert.equal(esFalloConexion({ error: { message: "connection failed after exchanging SDP" } }), true);
+  assert.equal(esFalloConexion(new Error("ICE failed")), true);
+  assert.equal(esFalloConexion("otra cosa"), false);
+  assert.equal(esFalloConexion(null), false);
+});

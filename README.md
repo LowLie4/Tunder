@@ -22,6 +22,8 @@ También puedes **jugar en solitario** sin crear sala.
 - El **anfitrión manda**: reloj, fases y llamada final a la IA. Si el anfitrión cierra la pestaña, la partida se queda esperando hasta que vuelva (si recarga, se recupera).
 - Si un invitado recarga la pestaña, vuelve a la sala y recupera su chat.
 - Para probar con varios jugadores en el mismo ordenador, usa pestañas distintas (cada pestaña es un jugador).
+- Si dos dispositivos no pueden conectarse directamente (datos móviles, routers estrictos), la conexión pasa por un servidor TURN público y gratuito (`openrelay.metered.ca`). Si aun así no conecta, probad con wifi en lugar de datos o al revés.
+- Modo de pruebas sin red: añade `?red=local` a la dirección y abre varias pestañas del mismo navegador.
 
 ## Cómo funciona
 

@@ -171,3 +171,24 @@ export function ranking(estado) {
     })
     .sort((a, b) => b.puntuacion - a.puntuacion);
 }
+
+// ---------------------------------------------------------------------------
+// Conexión
+// ---------------------------------------------------------------------------
+/**
+ * Servidores TURN: repetidor para cuando dos dispositivos no pueden hablar directamente
+ * (datos móviles con CGNAT, routers estrictos, redes de empresa). Es un servicio público
+ * gratuito (no es nuestro) y solo se usa si la conexión directa falla.
+ */
+export const TURN_PUBLICO = [
+  {
+    urls: ["turn:openrelay.metered.ca:80", "turn:openrelay.metered.ca:443", "turn:openrelay.metered.ca:443?transport=tcp"],
+    username: "openrelayproject", credential: "openrelayproject",
+  },
+];
+
+/** ¿Es un error de Trystero de «nos encontramos pero no se pudo abrir la conexión directa»? */
+export function esFalloConexion(err) {
+  const t = String(err?.error?.message ?? err?.error ?? err?.message ?? err ?? "");
+  return /after exchanging SDP|turnConfig|ICE/i.test(t);
+}

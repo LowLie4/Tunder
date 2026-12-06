@@ -1,7 +1,16 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
 
 export const CHANGELOG = [
+  {
+    version: "0.3.1",
+    fecha: "2026-12-06",
+    cambios: [
+      "Conexión: se añade un servidor TURN público de reserva para que puedan conectarse dispositivos en redes que no dejan conexión directa (p. ej. dos móviles con datos).",
+      "Al unirse se ve en qué paso está la conexión y, si falla, se explica por qué (sin servidores, sala no encontrada o redes incompatibles). Espera hasta 45 s.",
+      "Modo de pruebas ?red=local para jugar entre pestañas del mismo navegador sin red.",
+    ],
+  },
   {
     version: "0.3.0",
     fecha: "2026-12-06",

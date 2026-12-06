@@ -119,6 +119,9 @@ function iniciarRedAnfitrion(codigo) {
   net = conectar(codigo);
   if (!net) return;
   net.alEntrar((peer) => net.enviar("hola", yo(), peer));
+  net.alFallarConexion(() => {
+    $("aviso-sala").textContent = "Alguien ha encontrado la sala pero vuestras redes no le dejan conectar. Probad con wifi en lugar de datos (o al revés).";
+  });
   net.on("hola", (datos, peer) => {
     if (!estado) return;
     const r = unirJugador(estado, datos);
@@ -146,7 +149,7 @@ function unirseComoInvitado(codigo, estadoGuardado = null) {
   pintarSalaEsperando(codigo);
   net.alEntrar((peer) => net.enviar("hola", yo(), peer));
   net.on("estado", (datos, peer) => {
-    clearTimeout(esperaSala);
+    clearInterval(esperaSala);
     peerAnfitrion = peer;
     avisoRed(null);
     const antes = estado;
@@ -160,13 +163,30 @@ function unirseComoInvitado(codigo, estadoGuardado = null) {
   net.alSalir((peer) => {
     if (peer === peerAnfitrion) avisoRed("El anfitrión se ha desconectado. Esperando a que vuelva…");
   });
-  clearTimeout(esperaSala);
-  esperaSala = setTimeout(() => {
-    if (!estado || estado.codigo !== codigo) {
+  let falloConexion = false;
+  net.alFallarConexion(() => { falloConexion = true; });
+  const inicio = Date.now();
+  clearInterval(esperaSala);
+  esperaSala = setInterval(() => {
+    if (estado && estado.codigo === codigo) { clearInterval(esperaSala); return; }
+    const { conectados: rel, total } = net?.estadoRelés() ?? { conectados: 0, total: 0 };
+    const seg = Math.round((Date.now() - inicio) / 1000);
+    $("lista-jugadores").innerHTML = "";
+    const li = document.createElement("li");
+    li.textContent = falloConexion ? "La sala existe, intentando conectar por otra ruta…"
+      : rel === 0 ? `Conectando con los servidores de emparejamiento… (${seg} s)`
+        : `Buscando la sala ${codigo}… (${seg} s, ${rel}/${total} servidores)`;
+    $("lista-jugadores").appendChild(li);
+    if (seg >= 45) {
+      clearInterval(esperaSala);
       salir();
-      $("error-inicio").textContent = "No encuentro esa sala. Revisa el código o pide al anfitrión que la tenga abierta.";
+      $("error-inicio").textContent = falloConexion
+        ? `La sala ${codigo} existe, pero vuestros dispositivos no han podido conectarse (pasa con algunas redes móviles y routers). Probad con wifi en lugar de datos, o al revés.`
+        : rel === 0
+          ? "No se puede conectar con los servidores de emparejamiento. Revisa tu conexión a internet."
+          : `No encuentro la sala ${codigo}. Revisa el código y que el anfitrión tenga la sala abierta en pantalla.`;
     }
-  }, 20000);
+  }, 1000);
 }
 
 function conectar(codigo) {
@@ -178,10 +198,14 @@ function conectar(codigo) {
     on: (...a) => (real ? real.on(...a) : cola.push(["on", a])),
     alEntrar: (...a) => (real ? real.alEntrar(...a) : cola.push(["alEntrar", a])),
     alSalir: (...a) => (real ? real.alSalir(...a) : cola.push(["alSalir", a])),
-    salir: () => real?.salir(),
+    alFallarConexion: (...a) => (real ? real.alFallarConexion(...a) : cola.push(["alFallarConexion", a])),
+    estadoRelés: () => real?.estadoRelés() ?? { conectados: 0, total: 0 },
+    salir: () => { cerrado = true; real?.salir(); },
   };
-  import("./net.js").then(({ conectarSala }) => {
-    real = conectarSala(codigo);
+  let cerrado = false;
+  import("./net.js").then(({ conectarSala }) => conectarSala(codigo)).then((r) => {
+    if (cerrado) return r.salir();
+    real = r;
     for (const [m, a] of cola) real[m](...a);
   }).catch((e) => {
     console.error(e);
@@ -205,7 +229,7 @@ function salir() {
   peerAnfitrion = null;
   peers.clear();
   clearTimeout(temporizadorPresentacion);
-  clearTimeout(esperaSala);
+  clearInterval(esperaSala);
   decidiendo = creando = false;
   guardar();
   history.replaceState(null, "", location.pathname);
