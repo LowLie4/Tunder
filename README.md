@@ -23,6 +23,7 @@ También puedes **jugar en solitario** sin crear sala.
 - **Personajes duros**: 3 de cada 10 personajes son «hueso duro de roer»: secos, exigentes y difíciles de impresionar (y eligen «nadie» con más facilidad). No se sabe hasta ver su ficha al final.
 - **Objetivo secreto**: al empezar el chat a cada jugador le toca una misión distinta (p. ej. «consigue que te ponga un mote»). Al final la IA juzga si la cumpliste leyendo tu chat, con un criterio concreto por objetivo, y en el ranking se ve el motivo. No cambia a quién elige, pero da puntos.
 - **Marcador**: cada ronda sumas tu puntuación (0-100) + 50 si te elige + 30 si cumples el objetivo. El total se ve en la sala (👑 para quien va primero) y se mantiene entre revanchas.
+- **Fallos de la IA**: si Groq y Gemini fallan, el personaje dice algo tipo «se me ha ido la cobertura» y debajo, en pequeño, sale la causa por proveedor (clave no válida, límite gratuito agotado, modelo no disponible, servicio caído, filtro de contenido…). Nunca se muestra el texto crudo del proveedor.
 - **Sonidos**: sintetizados en el navegador (mensajes, match, cuenta atrás, pausa, revelación). Se silencian con el botón del altavoz.
 
 ### Multijugador

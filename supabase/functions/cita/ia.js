@@ -92,6 +92,7 @@ export async function llamarGemini({ clave, modelo = MODELO_GEMINI, system, mens
  */
 export async function generarJSON({ proveedores, validar, fetchFn = fetch, registrar = () => {}, ...peticion }) {
   const errores = [];
+  const fallos = []; // { proveedor, estado, mensaje } para explicar el fallo al jugador
   for (const p of proveedores) {
     if (!p.clave) continue;
     const llamar = p.nombre === "gemini" ? llamarGemini : llamarGroq;
@@ -101,8 +102,11 @@ export async function generarJSON({ proveedores, validar, fetchFn = fetch, regis
       return { valor: validar(r.json), proveedor: r.proveedor };
     } catch (e) {
       errores.push(`${p.nombre}: ${e.message}`);
+      fallos.push({ proveedor: p.nombre, estado: e.estado ?? 0, mensaje: String(e.message ?? "") });
       registrar({ proveedor: p.nombre, error: e.message });
     }
   }
-  throw new ErrorIA(errores.length ? errores.join(" | ") : "no hay proveedores configurados", { proveedor: "todos" });
+  const err = new ErrorIA(errores.length ? errores.join(" | ") : "no hay proveedores configurados", { proveedor: "todos" });
+  err.fallos = fallos;
+  throw err;
 }

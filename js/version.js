@@ -1,7 +1,16 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.6.1";
+export const VERSION = "0.6.2";
 
 export const CHANGELOG = [
+  {
+    version: "0.6.2",
+    fecha: "2026-12-06",
+    cambios: [
+      "Cuando la IA falla, debajo del mensaje del personaje («se me ha ido la cobertura»…) sale en pequeño y entre paréntesis qué está pasando: p. ej. «la IA está fallando: Groq: límite gratuito agotado (429) · Gemini: servicio caído (503)».",
+      "Lo mismo al crear el personaje, en la decisión final y cuando salta un límite del juego o no hay conexión con el servidor.",
+      "Si la IA falla al crear el personaje ya no se reintenta tres veces (el servidor ya probó Groq y Gemini).",
+    ],
+  },
   {
     version: "0.6.1",
     fecha: "2026-12-06",

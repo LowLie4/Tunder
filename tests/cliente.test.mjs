@@ -77,3 +77,16 @@ test("foto de perfil estable por sesión y género", async () => {
   assert.equal(inicial(" nerea"), "N");
   assert.equal(inicial(""), "?");
 });
+
+test("los fallos llevan una explicación corta para enseñarla en pequeño", async () => {
+  const sinRed = crearClienteApi({ url: "u", esperar, fetchFn: async () => { throw new TypeError("sin red"); } });
+  const r = await sinRed.responder({ session_id: "s", player_id: "p", nombre: "n", mensajes: ["x"] });
+  assert.match(r.aviso, /sin conexión con el servidor/);
+  const caido = crearClienteApi({ url: "u", esperar, fetchFn: async () => resp(500, { mensaje: "Algo ha fallado. Inténtalo de nuevo." }) });
+  assert.match((await caido.responder({ session_id: "s", player_id: "p", nombre: "n", mensajes: ["x"] })).aviso, /servidor del juego \(500: Algo ha fallado/);
+  // Si la IA falla al crear el personaje, no se reintenta y llega la explicación del servidor
+  let n = 0;
+  const ia = crearClienteApi({ url: "u", esperar, fetchFn: async () => { n++; return resp(502, { error: "ia", mensaje: "No se ha podido crear", aviso: "la IA está fallando: Groq: x" }); } });
+  await assert.rejects(ia.crearPersonaje({ genero: "chica", tono: "picante" }), (e) => e.aviso === "la IA está fallando: Groq: x");
+  assert.equal(n, 1);
+});

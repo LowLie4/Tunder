@@ -2,7 +2,7 @@
 // Roles: "solo" (sin red), "anfitrion" (manda: reloj, fases, IA) e "invitado" (envía sus
 // mensajes al personaje y dibuja el estado que recibe del anfitrión).
 import { URL_FUNCION } from "./config.js";
-import { crearClienteApi } from "./api.js";
+import { crearClienteApi, explicarFalloRed } from "./api.js";
 import {
   CARAS, crearCola, esperaParaEnviar, formatearReloj, generarCodigoSala, generarIdJugador,
   inicial, LONGITUD_MENSAJE, normalizarCodigoSala, rutaFoto, validarMensaje,
@@ -377,7 +377,8 @@ async function empezarRonda() {
     aplicar(ponerPersonaje(estado, sesion));
     programarChat();
   } catch (err) {
-    aplicar(fallarPresentacion(estado, err.message || "No se ha podido crear el personaje. Prueba otra vez."));
+    const base = err.message || "No se ha podido crear el personaje. Prueba otra vez.";
+    aplicar(fallarPresentacion(estado, `${base} (${explicarFalloRed(err)})`));
   } finally {
     creando = false;
   }
@@ -394,8 +395,8 @@ async function decidir() {
   let d;
   try {
     d = await api.decidir({ session_id: estado.sesion.session_id, jugadores: jugadoresParaDecidir(estado) });
-  } catch {
-    d = { elegido: "nadie", mensaje_final: "uf se me ha muerto el movil justo ahora… otro dia", valoraciones: [], ficha: null };
+  } catch (err) {
+    d = { elegido: "nadie", mensaje_final: "uf se me ha muerto el movil justo ahora… otro dia", valoraciones: [], ficha: null, aviso: explicarFalloRed(err) };
   }
   decidiendo = false;
   aplicar(ponerResultado(estado, d));
@@ -486,7 +487,7 @@ function prepararChat() {
     { rol: "info", texto: `Has hecho match con ${p.nombre}. Tienes ${estado.config.minutos} minutos.` },
     { rol: "el", texto: p.frase_presentacion },
   ];
-  for (const m of historial) burbuja(m.texto, m.rol);
+  for (const m of historial) burbuja(m.texto, m.rol, m.aviso);
   if (guardado) burbuja("Has vuelto a la cita", "info");
   ponerCara(historial.findLast?.((m) => m.emocion)?.emocion ?? "neutral");
   $("texto").disabled = false;
@@ -507,10 +508,16 @@ function guardarChat(m) {
   if (estado?.sesion) sessionStorage.setItem(claveChat(), JSON.stringify(historial));
 }
 
-function burbuja(texto, clase) {
+function burbuja(texto, clase, aviso = null) {
   const d = document.createElement("div");
   d.className = "m " + clase;
   d.textContent = texto;
+  if (aviso) {
+    const s = document.createElement("small");
+    s.className = "aviso-ia";
+    s.textContent = `(${aviso})`;
+    d.appendChild(s);
+  }
   $("mensajes").appendChild(d);
   $("mensajes").scrollTop = $("mensajes").scrollHeight;
   return d;
@@ -594,9 +601,9 @@ async function procesarCola() {
   // Si mientras tanto se acabó la ronda, no pintamos nada
   if (estado?.sesion?.session_id !== sid) return;
   if (estado.fase === "chat" || r.texto) {
-    burbuja(r.texto, "el");
+    burbuja(r.texto, "el", r.aviso);
     sonar("mensaje");
-    guardarChat({ rol: "el", texto: r.texto, emocion: r.emocion });
+    guardarChat({ rol: "el", texto: r.texto, emocion: r.emocion, ...(r.aviso ? { aviso: r.aviso } : {}) });
     ponerCara(r.emocion);
   }
   procesarCola();
@@ -650,6 +657,12 @@ function pintarFinal() {
   $("final-avatar").textContent = r.elegido === "nadie" ? "🫠" : (elegido?.avatar ?? "💔");
   ponerFoto("final-foto", "final-reserva");
   $("mensaje-final").textContent = r.mensaje_final;
+  if (r.aviso) {
+    const s = document.createElement("small");
+    s.className = "aviso-ia";
+    s.textContent = `(${r.aviso})`;
+    $("mensaje-final").appendChild(s);
+  }
   if (finalSonado !== estado.sesion?.session_id) {
     finalSonado = estado.sesion?.session_id;
     sonar(gano ? "gana" : "pierde");

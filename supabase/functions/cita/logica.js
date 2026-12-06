@@ -376,6 +376,43 @@ export function validarDecision(d, jugadores) {
 }
 
 // ---------------------------------------------------------------------------
+// Explicación corta del fallo de la IA para enseñarla al jugador en pequeño.
+// Nunca incluye el texto crudo del proveedor (solo una causa conocida y el código).
+// ---------------------------------------------------------------------------
+const NOMBRE_PROVEEDOR = { groq: "Groq", gemini: "Gemini" };
+
+function causaFallo({ estado, mensaje }) {
+  const m = String(mensaje ?? "").toLowerCase();
+  if (estado === 401 || estado === 403 || m.includes("invalid api key") || m.includes("api key not valid")) return `clave no válida o sin permiso (${estado || "clave"})`;
+  if (estado === 429 || m.includes("rate limit") || m.includes("quota")) return "límite gratuito agotado, demasiadas peticiones (429)";
+  if (estado === 404) return "modelo no disponible (404)";
+  if (estado === 400) return "petición rechazada (400)";
+  if (estado === 413) return "conversación demasiado larga (413)";
+  if (estado >= 500) return `servicio caído o saturado (${estado})`;
+  if (m.includes("safety") || m.includes("blocked") || m.includes("prohibited")) return "respuesta bloqueada por su filtro de contenido";
+  if (m.includes("sin contenido")) return "respuesta vacía";
+  if (m.includes("json") || m.includes("falta") || m.includes("sin ") || m.includes("vac")) return "respuesta con formato no válido";
+  if (m.includes("timeout") || m.includes("abort") || m.includes("tiempo")) return "no responde (tiempo agotado)";
+  if (m.includes("fetch") || m.includes("network") || m.includes("dns") || m.includes("connect")) return "no se puede conectar";
+  return estado ? `error ${estado}` : "error desconocido";
+}
+
+/** «la IA está fallando: Groq: … · Gemini: …». `e` es el error que lanza generarJSON. */
+export function explicarFalloIA(e) {
+  const fallos = Array.isArray(e?.fallos) ? e.fallos : [];
+  if (!fallos.length) {
+    return /no hay proveedores/.test(String(e?.message)) ? "la IA está fallando: no hay claves de IA configuradas en el servidor" : "la IA está fallando: error desconocido";
+  }
+  return "la IA está fallando: " + fallos.map((f) => `${NOMBRE_PROVEEDOR[f.proveedor] ?? f.proveedor}: ${causaFallo(f)}`).join(" · ");
+}
+
+export const AVISOS_LIMITE = {
+  POR_MINUTO: `límite del juego: más de ${LIMITES.MENSAJES_POR_MINUTO} mensajes por minuto`,
+  POR_JUGADOR: `límite del juego: ya te ha contestado ${LIMITES.RESPUESTAS_POR_JUGADOR} veces en esta cita`,
+  DIARIO: "límite del juego: se ha agotado el cupo diario o el de esta partida",
+};
+
+// ---------------------------------------------------------------------------
 // Mensajes amables cuando algo falla (nunca errores técnicos)
 // ---------------------------------------------------------------------------
 const AMABLES = [

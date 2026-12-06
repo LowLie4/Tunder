@@ -3,6 +3,13 @@
 
 export const MENSAJE_SIN_CONEXION = "perdona, me ha llegado una notificación… ¿qué decías?";
 
+/** Explicación corta cuando ni siquiera se llega a la IA (red o servidor). */
+export function explicarFalloRed(e) {
+  if (e?.aviso) return e.aviso;
+  if (e?.estado) return `fallo del servidor del juego (${e.estado}${e.message && !/^Error \d+$/.test(e.message) ? `: ${e.message}` : ""})`;
+  return "sin conexión con el servidor del juego";
+}
+
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -30,6 +37,8 @@ export function crearClienteApi({ url, fetchFn = (...a) => fetch(...a), esperar 
         }
         ultimoError = new Error(cuerpo.mensaje || `Error ${resp.status}`);
         ultimoError.estado = resp.status;
+        ultimoError.aviso = cuerpo.aviso;
+        if (cuerpo.error === "ia") break; // el servidor ya probó todas las IA: no insistir
       } catch (e) {
         if (e.estado && e.estado < 500 && e.estado !== 408) throw e;
         ultimoError = e;
@@ -47,7 +56,7 @@ export function crearClienteApi({ url, fetchFn = (...a) => fetch(...a), esperar 
         return await llamar("responder", { session_id, player_id, nombre, mensajes });
       } catch (e) {
         if (e.estado === 404 || e.estado === 409) return { texto: e.message, emocion: "neutral", pausa_ms: 800, fin: true };
-        return { texto: MENSAJE_SIN_CONEXION, emocion: "neutral", pausa_ms: 1500, fallo: true };
+        return { texto: MENSAJE_SIN_CONEXION, emocion: "neutral", pausa_ms: 1500, fallo: true, aviso: explicarFalloRed(e) };
       }
     },
 

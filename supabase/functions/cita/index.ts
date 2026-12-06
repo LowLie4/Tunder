@@ -4,7 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generarJSON, MODELO_GEMINI, MODELO_GROQ } from "./ia.js";
 import {
-  datosPublicos, ESQUEMA_DECISION, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
+  AVISOS_LIMITE, datosPublicos, ESQUEMA_DECISION, explicarFalloIA, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
   GENEROS, LIMITES, MENSAJE_CANSANCIO, MENSAJE_LENTO, mensajeAmable, mensajesChat,
   ORIGENES_POR_DEFECTO, origenPermitido, pausaEscribiendo, promptCrearFicha, promptDecision,
   sortearIngredientes, systemPersonaje, TONOS, validarDecision, validarEntradaResponder,
@@ -63,11 +63,18 @@ async function crearPersonaje(b: Record<string, unknown>) {
 
   const ing = sortearIngredientes(genero);
   const { system, usuario } = promptCrearFicha(ing, tono);
-  const { valor: ficha } = await generarJSON({
-    proveedores: PROVEEDORES, system, mensajes: [{ role: "user", content: usuario }],
-    esquema: ESQUEMA_FICHA, nombre: "ficha", temperatura: 1, maxTokens: 4096,
-    validar: (f: unknown) => validarFicha(f, ing), registrar,
-  });
+  let ficha;
+  try {
+    ({ valor: ficha } = await generarJSON({
+      proveedores: PROVEEDORES, system, mensajes: [{ role: "user", content: usuario }],
+      esquema: ESQUEMA_FICHA, nombre: "ficha", temperatura: 1, maxTokens: 4096,
+      validar: (f: unknown) => validarFicha(f, ing), registrar,
+    }));
+  } catch (e) {
+    registrar({ fallo: "crear-personaje", error: String(e) });
+    // 502 con error "ia": el cliente no reintenta (aquí ya se probaron todos los proveedores)
+    return { estado: 502, cuerpo: { error: "ia", mensaje: "No se ha podido crear el personaje. Prueba otra vez.", aviso: explicarFalloIA(e) } };
+  }
   const { data, error } = await db.from("citas_sesiones").insert({ ficha, tono, llamadas: 1 }).select("id").single();
   if (error) throw error;
   return { estado: 200, cuerpo: { session_id: data.id, personaje: datosPublicos(ficha) } };
@@ -88,14 +95,14 @@ async function responder(b: Record<string, unknown>) {
   const { count: recientes } = await db.from("citas_mensajes").select("id", { count: "exact", head: true })
     .eq("session_id", session_id).eq("player_id", player_id).eq("rol", "jugador").gte("creado_en", haceUnMinuto);
   if ((recientes ?? 0) + mensajes.length > LIMITES.MENSAJES_POR_MINUTO) {
-    return { estado: 200, cuerpo: { texto: MENSAJE_LENTO, emocion: "sorpresa", pausa_ms: 1200, limitado: true } };
+    return { estado: 200, cuerpo: { texto: MENSAJE_LENTO, emocion: "sorpresa", pausa_ms: 1200, limitado: true, aviso: AVISOS_LIMITE.POR_MINUTO } };
   }
 
   // Límite de respuestas por jugador
   const { count: respuestas } = await db.from("citas_mensajes").select("id", { count: "exact", head: true })
     .eq("session_id", session_id).eq("player_id", player_id).eq("rol", "personaje");
   if ((respuestas ?? 0) >= LIMITES.RESPUESTAS_POR_JUGADOR) {
-    return { estado: 200, cuerpo: { texto: MENSAJE_CANSANCIO, emocion: "neutral", pausa_ms: 1500, limitado: true } };
+    return { estado: 200, cuerpo: { texto: MENSAJE_CANSANCIO, emocion: "neutral", pausa_ms: 1500, limitado: true, aviso: AVISOS_LIMITE.POR_JUGADOR } };
   }
 
   // Guardamos los mensajes del jugador (aunque luego falle la IA, quedan en su historial)
@@ -105,7 +112,7 @@ async function responder(b: Record<string, unknown>) {
   if (errIns) throw errIns;
 
   const reserva = await reservar(session_id);
-  if (reserva !== "ok") return { estado: 200, cuerpo: { texto: MENSAJE_CANSANCIO, emocion: "neutral", pausa_ms: 1500, limitado: true } };
+  if (reserva !== "ok") return { estado: 200, cuerpo: { texto: MENSAJE_CANSANCIO, emocion: "neutral", pausa_ms: 1500, limitado: true, aviso: AVISOS_LIMITE.DIARIO } };
 
   // Solo el historial de ESTE jugador
   const { data: historial, error: errHist } = await db.from("citas_mensajes").select("rol, texto")
@@ -122,7 +129,7 @@ async function responder(b: Record<string, unknown>) {
   } catch (e) {
     registrar({ fallo: "responder", error: String(e) });
     const texto = mensajeAmable();
-    return { estado: 200, cuerpo: { texto, emocion: "neutral", pausa_ms: pausaEscribiendo(texto), fallo_ia: true } };
+    return { estado: 200, cuerpo: { texto, emocion: "neutral", pausa_ms: pausaEscribiendo(texto), fallo_ia: true, aviso: explicarFalloIA(e) } };
   }
 
   await db.from("citas_mensajes").insert({
@@ -163,6 +170,7 @@ async function decidir(b: Record<string, unknown>) {
 
   const { system, usuario } = promptDecision(sesion.ficha, sesion.tono, jugadores);
   let decision;
+  let aviso: string | undefined;
   try {
     await reservar(session_id); // la decisión se hace aunque se haya llegado al tope
     ({ valor: decision } = await generarJSON({
@@ -172,6 +180,7 @@ async function decidir(b: Record<string, unknown>) {
     }));
   } catch (e) {
     registrar({ fallo: "decidir", error: String(e) });
+    aviso = explicarFalloIA(e);
     // Reserva sin IA: gana quien más escribió (y no falla nunca la revelación).
     const activos = jugadores.filter((j) => j.historial.some((m) => m.rol === "jugador"));
     const mejor = activos.sort((a, b) => b.historial.length - a.historial.length)[0];
@@ -184,7 +193,7 @@ async function decidir(b: Record<string, unknown>) {
 
   const transcripciones = Object.fromEntries(jugadores.map((j) => [j.player_id, { nombre: j.nombre, historial: j.historial }]));
   await db.from("citas_sesiones").update({ estado: "terminada", decision, transcripciones }).eq("id", session_id);
-  return { estado: 200, cuerpo: { ...decision, ficha: sesion.ficha } };
+  return { estado: 200, cuerpo: { ...decision, ficha: sesion.ficha, ...(aviso ? { aviso } : {}) } };
 }
 
 // ---------------------------------------------------------------------------

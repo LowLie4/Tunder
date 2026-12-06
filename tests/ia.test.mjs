@@ -48,3 +48,20 @@ test("generarJSON salta al siguiente proveedor si uno falla o no valida", async 
     validar: () => { throw new Error("no vale"); }, system: "", mensajes: [], esquema: {}, fetchFn: fetchMalo,
   }), /no vale/);
 });
+
+test("explicarFalloIA traduce los fallos de cada proveedor sin texto crudo", async () => {
+  const { explicarFalloIA } = await import("../supabase/functions/cita/logica.js");
+  const fetchFn = async (url) => url.includes("groq")
+    ? { ok: false, status: 429, text: async () => "Rate limit reached for model sk-SECRETO" }
+    : { ok: false, status: 404, text: async () => "models/x is not found" };
+  const e = await generarJSON({
+    proveedores: [{ nombre: "groq", clave: "a", modelo: "m" }, { nombre: "gemini", clave: "b", modelo: "m" }],
+    validar: (x) => x, fetchFn, system: "s", mensajes: [{ role: "user", content: "hola" }], esquema: {}, nombre: "x",
+  }).catch((err) => err);
+  const t = explicarFalloIA(e);
+  assert.match(t, /^la IA está fallando: Groq: límite gratuito agotado.*429.* · Gemini: modelo no disponible \(404\)$/);
+  assert.doesNotMatch(t, /SECRETO/);
+  assert.match(explicarFalloIA(new Error("no hay proveedores configurados")), /no hay claves/);
+  assert.match(explicarFalloIA({ fallos: [{ proveedor: "groq", estado: 401, mensaje: "Invalid API Key" }] }), /clave no válida/);
+  assert.match(explicarFalloIA({ fallos: [{ proveedor: "gemini", estado: 0, mensaje: "Gemini sin contenido (SAFETY)" }] }), /filtro de contenido/);
+});
