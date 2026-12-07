@@ -1,7 +1,15 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.7.0";
+export const VERSION = "0.7.1";
 
 export const CHANGELOG = [
+  {
+    version: "0.7.1",
+    fecha: "2026-12-07",
+    cambios: [
+      "En la ficha secreta del final se ve qué IA (proveedor y modelo) ha contestado en tu chat y cuál decidió, para comparar modelos. También sale en la consola del navegador.",
+      "Personaje más natural: ya no recita su lista de gustos, no repite lo que le acabas de escribir y sigue el hilo de toda la conversación.",
+    ],
+  },
   {
     version: "0.7.0",
     fecha: "2026-12-07",

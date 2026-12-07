@@ -603,7 +603,8 @@ async function procesarCola() {
   if (estado.fase === "chat" || r.texto) {
     burbuja(r.texto, "el", r.aviso);
     sonar("mensaje");
-    guardarChat({ rol: "el", texto: r.texto, emocion: r.emocion, ...(r.aviso ? { aviso: r.aviso } : {}) });
+    guardarChat({ rol: "el", texto: r.texto, emocion: r.emocion, ...(r.aviso ? { aviso: r.aviso } : {}), ...(r.ia ? { ia: r.ia } : {}) });
+    if (r.ia) console.info("[Tunder] ha contestado:", r.ia);
     ponerCara(r.emocion);
   }
   procesarCola();
@@ -710,6 +711,13 @@ function pintarFinal() {
     ["Forma de escribir", f.forma_escribir], ["Valores", f.valores], ["Líneas rojas", f.lineas_rojas],
     ["Secreto", f.secreto], ["Dificultad", f.dificultad === "dura" ? "Hueso duro de roer 🧊" : f.dificultad ? "Normal" : undefined], ["Busca", f.busca], ["Cita ideal", f.cita_ideal],
   ];
+  // Qué IA ha contestado en TU chat (y cuál decidió), para comparar modelos
+  const usos = {};
+  for (const m of JSON.parse(sessionStorage.getItem(`pc_chat_${estado.sesion?.session_id}`) || "[]")) {
+    if (m.ia) usos[m.ia] = (usos[m.ia] ?? 0) + 1;
+  }
+  const resumen = Object.entries(usos).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} (${n})`).join(", ");
+  filas.push(["IA en tu chat", resumen || "—"], ["IA que decidió", r.ia || "—"]);
   const dl = $("ficha");
   dl.innerHTML = "";
   for (const [k, v] of filas) {

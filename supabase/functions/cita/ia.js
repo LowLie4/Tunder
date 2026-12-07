@@ -174,7 +174,8 @@ export async function generarJSON({ proveedores, validar, fetchFn = fetch, regis
       try {
         const r = await llamar({ ...peticion, clave: p.clave, modelo: p.modelo, fetchFn });
         registrar({ proveedor: r.proveedor, modelo: p.modelo, uso: r.uso, intento });
-        return { valor: validar(r.json), proveedor: r.proveedor };
+        // `ia`: qué proveedor y modelo ha contestado de verdad (OpenRouter puede elegir otro)
+        return { valor: validar(r.json), proveedor: r.proveedor, ia: `${r.proveedor}/${r.modelo ?? p.modelo ?? "?"}` };
       } catch (e) {
         registrar({ proveedor: p.nombre, modelo: p.modelo, error: e.message, intento });
         const espera = e.esperaMs ?? (e.estado === 429 || e.estado === 503 ? 3000 : null);

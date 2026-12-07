@@ -48,6 +48,8 @@ test("systemPersonaje es estable y no depende del jugador", () => {
   assert.equal(systemPersonaje(f, "picante"), systemPersonaje(f, "picante"));
   assert.match(systemPersonaje(f, "picante"), /PICANTE/);
   assert.match(systemPersonaje(f, "suave"), /SUAVE/);
+  assert.match(systemPersonaje(f, "suave"), /NUNCA enumeres tus gustos/);
+  assert.match(systemPersonaje(f, "suave"), /No repitas ni parafrasees/);
   assert.match(systemPersonaje(f, "picante"), /NUNCA contenido sexual explícito/);
   // En picante, ligar con descaro no es «pasarse».
   assert.match(systemPersonaje(f, "picante"), /Ponerse atrevido NO es pasarse/);

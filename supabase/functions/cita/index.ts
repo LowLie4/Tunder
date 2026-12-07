@@ -125,8 +125,9 @@ async function responder(b: Record<string, unknown>) {
   if (errHist) throw errHist;
 
   let respuesta;
+  let ia = "";
   try {
-    ({ valor: respuesta } = await generarJSON({
+    ({ valor: respuesta, ia } = await generarJSON({
       proveedores: PROVEEDORES, system: systemPersonaje(sesion.ficha, sesion.tono),
       mensajes: mensajesChat(historial ?? [], nombre), esquema: ESQUEMA_RESPUESTA, nombre: "respuesta",
       temperatura: 0.9, maxTokens: 1024, validar: validarRespuesta, registrar,
@@ -142,7 +143,7 @@ async function responder(b: Record<string, unknown>) {
     emocion: respuesta.emocion, interes: respuesta.interes,
   });
   // El interés no se devuelve: solo se intuye por la emoción del avatar.
-  return { estado: 200, cuerpo: { texto: respuesta.texto, emocion: respuesta.emocion, pausa_ms: pausaEscribiendo(respuesta.texto) } };
+  return { estado: 200, cuerpo: { texto: respuesta.texto, emocion: respuesta.emocion, pausa_ms: pausaEscribiendo(respuesta.texto), ia } };
 }
 
 // ---------------------------------------------------------------------------
@@ -176,9 +177,10 @@ async function decidir(b: Record<string, unknown>) {
   const { system, usuario } = promptDecision(sesion.ficha, sesion.tono, jugadores);
   let decision;
   let aviso: string | undefined;
+  let ia = "";
   try {
     await reservar(session_id); // la decisión se hace aunque se haya llegado al tope
-    ({ valor: decision } = await generarJSON({
+    ({ valor: decision, ia } = await generarJSON({
       proveedores: PROVEEDORES, system, mensajes: [{ role: "user", content: usuario }],
       esquema: ESQUEMA_DECISION, nombre: "decision", temperatura: 0.7, maxTokens: 4096,
       // La decisión puede esperar: si Groq dice «límite por minuto», esperamos y reintentamos
@@ -200,7 +202,7 @@ async function decidir(b: Record<string, unknown>) {
 
   const transcripciones = Object.fromEntries(jugadores.map((j) => [j.player_id, { nombre: j.nombre, historial: j.historial }]));
   await db.from("citas_sesiones").update({ estado: "terminada", decision, transcripciones }).eq("id", session_id);
-  return { estado: 200, cuerpo: { ...decision, ficha: sesion.ficha, ...(aviso ? { aviso } : {}) } };
+  return { estado: 200, cuerpo: { ...decision, ficha: sesion.ficha, ...(aviso ? { aviso } : {}), ...(ia ? { ia } : {}) } };
 }
 
 // ---------------------------------------------------------------------------

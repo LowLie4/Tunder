@@ -135,3 +135,13 @@ test("generarJSON usa OpenRouter y ORDEN_IA cambia el orden", async () => {
   assert.equal(r.proveedor, "openrouter");
   assert.match(explicarFalloIA({ fallos: [{ proveedor: "openrouter", estado: 429, mensaje: "x" }] }), /OpenRouter: límite gratuito/);
 });
+
+test("generarJSON informa de qué proveedor y modelo contestó", async () => {
+  const fetchFn = async (url) => url.includes("openrouter")
+    ? respuesta(200, { model: "venice/uncensored:free", choices: [{ message: { content: '{"ok":1}' } }] })
+    : respuesta(200, { choices: [{ message: { content: '{"ok":1}' } }] });
+  const a = await generarJSON({ proveedores: [{ nombre: "groq", clave: "a", modelo: "openai/gpt-oss-120b" }], validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn });
+  assert.equal(a.ia, "groq/openai/gpt-oss-120b");
+  const b = await generarJSON({ proveedores: [{ nombre: "openrouter", clave: "a", modelo: "openrouter/free" }], validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn });
+  assert.equal(b.ia, "openrouter/venice/uncensored:free", "el modelo real que eligió OpenRouter");
+});
