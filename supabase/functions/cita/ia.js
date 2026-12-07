@@ -1,10 +1,13 @@
-// Adaptadores de proveedores de IA con plan gratuito: Groq (principal) y Gemini (reserva).
+// Adaptadores de proveedores de IA con plan gratuito: Groq, OpenRouter y Gemini.
 // Solo usan fetch, así que funcionan en Deno y se pueden probar en Node con un fetch falso.
 
 export const MODELO_GROQ = "openai/gpt-oss-120b";
 export const MODELO_GEMINI = "gemini-3.5-flash-lite";
 // Reserva dentro de Groq: cada modelo tiene su propio cupo por minuto.
 export const MODELO_GROQ_RESERVA = "openai/gpt-oss-20b";
+// OpenRouter: «openrouter/free» elige un modelo gratis disponible. Se puede fijar uno con MODELO_OPENROUTER
+// (p. ej. un modelo «:free» de rol o sin censura); si falla, se recurre igualmente a openrouter/free.
+export const MODELO_OPENROUTER = "openrouter/free";
 
 export class ErrorIA extends Error {
   constructor(mensaje, { proveedor, estado = 0, esperaMs = null } = {}) {
@@ -73,6 +76,44 @@ export async function llamarGroq({ clave, modelo = MODELO_GROQ, system, mensajes
 }
 
 /**
+ * OpenRouter: API compatible con OpenAI. No todos los modelos gratis respetan el esquema,
+ * así que además se describe el JSON en el system (y el servidor lo valida siempre).
+ */
+export async function llamarOpenRouter({ clave, modelo = MODELO_OPENROUTER, system, mensajes, esquema, nombre, temperatura = 0.9, maxTokens = 2048, fetchFn = fetch }) {
+  const modelos = modelo === MODELO_OPENROUTER ? [modelo] : [modelo, MODELO_OPENROUTER];
+  const resp = await fetchFn("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json", Authorization: `Bearer ${clave}`,
+      "HTTP-Referer": "https://lowlie4.github.io/Tunder/", "X-Title": "Tunder",
+    },
+    body: JSON.stringify({
+      model: modelos[0],
+      ...(modelos.length > 1 ? { models: modelos } : {}),
+      messages: [
+        { role: "system", content: `${system}\n\n## Formato\nResponde SOLO con un objeto JSON válido (sin texto alrededor ni bloques de código) que cumpla este esquema:\n${JSON.stringify(esquema)}` },
+        ...mensajes,
+      ],
+      response_format: { type: "json_schema", json_schema: { name: nombre, strict: true, schema: esquema } },
+      temperature: temperatura,
+      max_tokens: maxTokens,
+    }),
+  });
+  if (!resp.ok) {
+    const cuerpo = await resp.text();
+    throw new ErrorIA(`OpenRouter ${resp.status}: ${cuerpo.slice(0, 300)}`, {
+      proveedor: "openrouter", estado: resp.status, esperaMs: resp.status === 429 ? leerEspera(resp.headers, cuerpo) : null,
+    });
+  }
+  const datos = await resp.json();
+  // OpenRouter a veces devuelve 200 con un error dentro
+  if (datos?.error) throw new ErrorIA(`OpenRouter ${datos.error.code ?? "?"}: ${String(datos.error.message ?? "").slice(0, 300)}`, { proveedor: "openrouter", estado: Number(datos.error.code) || 0 });
+  const contenido = datos?.choices?.[0]?.message?.content;
+  if (!contenido) throw new ErrorIA("OpenRouter sin contenido", { proveedor: "openrouter" });
+  return { json: parsearJSON(contenido), proveedor: "openrouter", uso: datos.usage ?? null, modelo: datos.model ?? modelos[0] };
+}
+
+/**
  * Gemini: generateContent con systemInstruction y responseJsonSchema.
  * Gemini usa los roles "user" y "model" y exige que empiece por "user".
  */
@@ -128,7 +169,7 @@ export async function generarJSON({ proveedores, validar, fetchFn = fetch, regis
   for (const p of proveedores) {
     if (!p.clave || vistos.has(`${p.nombre}/${p.modelo}`)) continue;
     vistos.add(`${p.nombre}/${p.modelo}`);
-    const llamar = p.nombre === "gemini" ? llamarGemini : llamarGroq;
+    const llamar = { gemini: llamarGemini, openrouter: llamarOpenRouter }[p.nombre] ?? llamarGroq;
     for (let intento = 0; ; intento++) {
       try {
         const r = await llamar({ ...peticion, clave: p.clave, modelo: p.modelo, fetchFn });

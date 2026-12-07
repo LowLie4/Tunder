@@ -38,7 +38,7 @@ También puedes **jugar en solitario** sin crear sala.
 
 - **Frontend estático** (HTML + JS con módulos ES, sin compilar), publicado en GitHub Pages.
 - **Edge Function de Supabase** `cita`: proxy seguro hacia la IA. Las claves solo viven ahí como secretos.
-- **IA gratuita**: Groq (`openai/gpt-oss-120b`) como principal, Groq `openai/gpt-oss-20b` como primera reserva (cada modelo de Groq tiene su propio cupo por minuto) y Google Gemini (`gemini-3.5-flash-lite`) como última reserva. En la decisión final, si Groq responde 429 (límite por minuto), la función espera lo que pide y reintenta (hasta 45 s).
+- **IA gratuita**: Groq (`openai/gpt-oss-120b`) como principal, Groq `openai/gpt-oss-20b` como primera reserva (cada modelo de Groq tiene su propio cupo por minuto), OpenRouter (modelos gratis, opcional) y Google Gemini (`gemini-3.5-flash-lite`) como última reserva. En la decisión final, si Groq responde 429 (límite por minuto), la función espera lo que pide y reintenta (hasta 45 s).
 - La ficha secreta del personaje se guarda en la base de datos; el navegador solo ve nombre, edad, profesión, ciudad y su frase de presentación.
 
 ### Acciones de la función
@@ -61,15 +61,16 @@ También puedes **jugar en solitario** sin crear sala.
 1. **Claves gratuitas**
    - Groq: crea una API key en <https://console.groq.com/keys>.
    - Gemini: crea una API key en <https://aistudio.google.com/apikey>.
+   - OpenRouter (opcional): crea una API key en <https://openrouter.ai/keys>. Gratis: 50 peticiones/día con modelos `:free` (1.000/día si cargas 10 $ una vez).
 2. **Base de datos**: ejecuta en orden los archivos de `supabase/migrations/` (`20261205000000_citas.sql` y `20261206000000_tono_fuego.sql`) en el *SQL Editor* de Supabase (o `supabase db push`).
 3. **Función** (con la CLI de Supabase):
    ```bash
    supabase login
    supabase link --project-ref TU-PROYECTO
-   supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=...
+   supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=... OPENROUTER_API_KEY=...
    supabase functions deploy cita --no-verify-jwt
    ```
-   Variables opcionales: `MODELO_GROQ`, `MODELO_GROQ_RESERVA`, `MODELO_GEMINI`, `LIMITE_DIARIO`, `ORIGENES_PERMITIDOS` (separados por comas).
+   Variables opcionales: `MODELO_GROQ`, `MODELO_GROQ_RESERVA`, `MODELO_OPENROUTER` (por defecto `openrouter/free`; pon un modelo `:free` concreto para fijar la «voz»), `MODELO_GEMINI`, `ORDEN_IA` (p. ej. `openrouter,groq,gemini`; por defecto `groq,openrouter,gemini`), `LIMITE_DIARIO`, `ORIGENES_PERMITIDOS` (separados por comas).
 4. **Cliente**: pon la URL de tu función en `js/config.js` (la URL usa el *slug* de la función, el que aparece en la dirección del panel de Supabase).
 5. **GitHub Pages**: en el repositorio, *Settings → Pages → Build and deployment → Source: Deploy from a branch*, rama `main`, carpeta `/ (root)`. En un par de minutos estará en `https://lowlie4.github.io/Tunder/`.
 

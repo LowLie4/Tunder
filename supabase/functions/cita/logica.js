@@ -379,7 +379,17 @@ export function validarDecision(d, jugadores) {
 // Explicación corta del fallo de la IA para enseñarla al jugador en pequeño.
 // Nunca incluye el texto crudo del proveedor (solo una causa conocida y el código).
 // ---------------------------------------------------------------------------
-const NOMBRE_PROVEEDOR = { groq: "Groq", gemini: "Gemini" };
+const NOMBRE_PROVEEDOR = { groq: "Groq", gemini: "Gemini", openrouter: "OpenRouter" };
+
+/**
+ * Ordena los proveedores según ORDEN_IA (p. ej. "openrouter,groq,gemini"). Los que no
+ * aparecen van detrás en su orden original; los que no tienen clave se saltan después.
+ */
+export function ordenarProveedores(proveedores, orden = "") {
+  const lista = String(orden).toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+  const pos = (p) => { const i = lista.indexOf(p.nombre); return i < 0 ? lista.length : i; };
+  return proveedores.map((p, i) => ({ p, i })).sort((a, b) => pos(a.p) - pos(b.p) || a.i - b.i).map((x) => x.p);
+}
 
 function causaFallo({ estado, mensaje }) {
   const m = String(mensaje ?? "").toLowerCase();

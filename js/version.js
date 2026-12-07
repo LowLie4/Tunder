@@ -1,7 +1,16 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.6.4";
+export const VERSION = "0.7.0";
 
 export const CHANGELOG = [
+  {
+    version: "0.7.0",
+    fecha: "2026-12-07",
+    cambios: [
+      "Nuevo proveedor de IA opcional: OpenRouter (modelos gratis). Se activa guardando OPENROUTER_API_KEY en Supabase.",
+      "Modelo configurable con MODELO_OPENROUTER (por defecto openrouter/free, que elige un modelo gratis disponible; si el elegido falla, recurre a él).",
+      "Orden de las IA configurable con ORDEN_IA (por defecto Groq → OpenRouter → Gemini; p. ej. «openrouter,groq,gemini» para que OpenRouter sea la principal).",
+    ],
+  },
   {
     version: "0.6.4",
     fecha: "2026-12-07",

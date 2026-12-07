@@ -2,11 +2,11 @@
 // Acciones (POST JSON con campo "accion"): crear-personaje, responder, decidir.
 // Las claves de la IA solo existen aquí, como secretos de Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { generarJSON, MODELO_GEMINI, MODELO_GROQ, MODELO_GROQ_RESERVA } from "./ia.js";
+import { generarJSON, MODELO_GEMINI, MODELO_GROQ, MODELO_GROQ_RESERVA, MODELO_OPENROUTER } from "./ia.js";
 import {
   AVISOS_LIMITE, datosPublicos, ESQUEMA_DECISION, explicarErrorInterno, explicarFalloIA, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
   GENEROS, LIMITES, MENSAJE_CANSANCIO, MENSAJE_LENTO, mensajeAmable, mensajesChat,
-  ORIGENES_POR_DEFECTO, origenPermitido, pausaEscribiendo, promptCrearFicha, promptDecision,
+  ordenarProveedores, ORIGENES_POR_DEFECTO, origenPermitido, pausaEscribiendo, promptCrearFicha, promptDecision,
   sortearIngredientes, systemPersonaje, TONOS, validarDecision, validarEntradaResponder,
   validarFicha, validarRespuesta,
 } from "./logica.js";
@@ -15,12 +15,15 @@ import { textoObjetivo } from "./objetivos.js";
 const env = (k: string) => Deno.env.get(k) ?? "";
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 
-const PROVEEDORES = [
+// Orden por defecto: Groq (2 modelos) → OpenRouter → Gemini. Se cambia con ORDEN_IA,
+// p. ej. ORDEN_IA=openrouter,groq,gemini. Los que no tienen clave se saltan.
+const PROVEEDORES = ordenarProveedores([
   { nombre: "groq", clave: env("GROQ_API_KEY"), modelo: env("MODELO_GROQ") || MODELO_GROQ },
   // Mismo Groq, otro modelo: tiene su propio cupo por minuto
   { nombre: "groq", clave: env("GROQ_API_KEY"), modelo: env("MODELO_GROQ_RESERVA") || MODELO_GROQ_RESERVA },
+  { nombre: "openrouter", clave: env("OPENROUTER_API_KEY"), modelo: env("MODELO_OPENROUTER") || MODELO_OPENROUTER },
   { nombre: "gemini", clave: env("GEMINI_API_KEY"), modelo: env("MODELO_GEMINI") || MODELO_GEMINI },
-];
+], env("ORDEN_IA"));
 const ORIGENES = env("ORIGENES_PERMITIDOS") ? env("ORIGENES_PERMITIDOS").split(",").map((s) => s.trim()) : ORIGENES_POR_DEFECTO;
 const LIMITE_DIARIO = Number(env("LIMITE_DIARIO")) || 1200;
 
