@@ -15,6 +15,7 @@ export const LIMITES = {
   LLAMADAS_POR_SESION: 260,     // 6 jugadores × 40 + creación + decisión + margen
   LONGITUD_NOMBRE: 24,
   MAX_JUGADORES: 6,
+  HISTORIAL_CHAT: 30,           // mensajes de su chat que se envían a la IA en cada respuesta
 };
 
 export const EMOCIONES = ["feliz", "risa", "sonrojo", "neutral", "aburrido", "molesto", "sorpresa"];
@@ -203,7 +204,7 @@ export function systemPersonaje(ficha, tono) {
     `Eres ${ficha.nombre}, ${ficha.genero === "chico" ? "un chico" : "una chica"} de ${ficha.edad} años. Estás chateando en una app de citas con alguien que acabas de conocer.`,
     "",
     "## Quién eres (tu ficha; NUNCA la sueltes de golpe ni la recites)",
-    JSON.stringify(ficha, null, 2),
+    JSON.stringify(ficha), // compacto: se envía en cada mensaje y gasta tokens
     "",
     "## Cómo hablas",
     "- Escribes como alguien joven de hoy en España chateando desde el móvil, con tu forma de escribir de la ficha. Mensajes cortos: muchas veces media frase o una línea, casi nunca más de 25 palabras.",
@@ -395,8 +396,31 @@ export function ordenarProveedores(proveedores, orden = "") {
   return proveedores.map((p, i) => ({ p, i })).sort((a, b) => pos(a.p) - pos(b.p) || a.i - b.i).map((x) => x.p);
 }
 
+/** «try again in 2h13m5.5s» / «in 12.3s» → «2 h 13 min» / «12 s». */
+function cuandoReintentar(m) {
+  const t = m.match(/try again in ((?:\d+h)?(?:\d+m(?!s))?(?:\d+(?:\.\d+)?s)?|\d+(?:\.\d+)?ms)/);
+  if (!t || !t[1]) return "";
+  if (t[1].endsWith("ms")) return "1 s";
+  const h = Number(t[1].match(/(\d+)h/)?.[1] ?? 0), mi = Number(t[1].match(/(\d+)m(?!s)/)?.[1] ?? 0), s = Number(t[1].match(/([\d.]+)s/)?.[1] ?? 0);
+  if (h) return `${h} h ${mi} min`;
+  if (mi) return `${mi} min`;
+  return `${Math.ceil(s)} s`;
+}
+
 function causaFallo({ estado, mensaje }) {
   const m = String(mensaje ?? "").toLowerCase();
+  // Groq dice qué límite ha saltado: por día (TPD/RPD) o por minuto (TPM/RPM)
+  if (estado === 429 || m.includes("rate limit")) {
+    const en = cuandoReintentar(m);
+    const cuando = en ? `, se renueva en ${en}` : "";
+    if (m.includes("tokens per day") || m.includes("(tpd)")) return `cupo DIARIO de tokens agotado${cuando} (429)`;
+    if (m.includes("requests per day") || m.includes("(rpd)")) return `cupo DIARIO de peticiones agotado${cuando} (429)`;
+    if (m.includes("tokens per minute") || m.includes("(tpm)")) return `límite de tokens por minuto${cuando} (429)`;
+    if (m.includes("requests per minute") || m.includes("(rpm)")) return `límite de peticiones por minuto${cuando} (429)`;
+    if (m.includes("free-models-per-day")) return "cupo diario de modelos gratis agotado (429)";
+    if (m.includes("free-models-per-min")) return "límite por minuto de modelos gratis (429)";
+  }
+  if (estado === 503 && (m.includes("overloaded") || m.includes("unavailable"))) return "modelo saturado ahora mismo, no es que la API esté caída (503)";
   if (estado === 401 || estado === 403 || m.includes("invalid api key") || m.includes("api key not valid")) return `clave no válida o sin permiso (${estado || "clave"})`;
   if (estado === 429 || m.includes("rate limit") || m.includes("quota")) return "límite gratuito agotado, demasiadas peticiones (429)";
   if (estado === 404) return "modelo no disponible (404)";
@@ -404,7 +428,10 @@ function causaFallo({ estado, mensaje }) {
   if (estado === 413) return "conversación demasiado larga (413)";
   if (estado >= 500) return `servicio caído o saturado (${estado})`;
   if (m.includes("safety") || m.includes("blocked") || m.includes("prohibited")) return "respuesta bloqueada por su filtro de contenido";
-  if (m.includes("sin contenido")) return "respuesta vacía";
+  if (m.includes("sin contenido")) {
+    const motivo = m.match(/sin contenido \(([^)]*)\)/)?.[1];
+    return `respuesta vacía${motivo && motivo !== "?" ? ` (${motivo})` : ""}`;
+  }
   if (m.includes("json") || m.includes("falta") || m.includes("sin ") || m.includes("vac")) return "respuesta con formato no válido";
   if (m.includes("timeout") || m.includes("abort") || m.includes("tiempo")) return "no responde (tiempo agotado)";
   if (m.includes("fetch") || m.includes("network") || m.includes("dns") || m.includes("connect")) return "no se puede conectar";

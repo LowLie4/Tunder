@@ -71,7 +71,7 @@ export async function llamarGroq({ clave, modelo = MODELO_GROQ, system, mensajes
   }
   const datos = await resp.json();
   const contenido = datos?.choices?.[0]?.message?.content;
-  if (!contenido) throw new ErrorIA("Groq sin contenido", { proveedor: "groq" });
+  if (!contenido) throw new ErrorIA(`Groq sin contenido (${datos?.choices?.[0]?.finish_reason ?? "?"})`, { proveedor: "groq" });
   return { json: parsearJSON(contenido), proveedor: "groq", uso: datos.usage ?? null };
 }
 
@@ -109,7 +109,11 @@ export async function llamarOpenRouter({ clave, modelo = MODELO_OPENROUTER, syst
   // OpenRouter a veces devuelve 200 con un error dentro
   if (datos?.error) throw new ErrorIA(`OpenRouter ${datos.error.code ?? "?"}: ${String(datos.error.message ?? "").slice(0, 300)}`, { proveedor: "openrouter", estado: Number(datos.error.code) || 0 });
   const contenido = datos?.choices?.[0]?.message?.content;
-  if (!contenido) throw new ErrorIA("OpenRouter sin contenido", { proveedor: "openrouter" });
+  if (!contenido) {
+    const ch = datos?.choices?.[0];
+    const motivo = ch?.finish_reason ?? ch?.native_finish_reason ?? (datos?.choices?.length ? "?" : "sin choices");
+    throw new ErrorIA(`OpenRouter sin contenido (${motivo}${datos?.model ? `, ${datos.model}` : ""})`, { proveedor: "openrouter" });
+  }
   return { json: parsearJSON(contenido), proveedor: "openrouter", uso: datos.usage ?? null, modelo: datos.model ?? modelos[0] };
 }
 

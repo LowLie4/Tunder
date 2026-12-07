@@ -1,7 +1,17 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.7.1";
+export const VERSION = "0.7.2";
 
 export const CHANGELOG = [
+  {
+    version: "0.7.2",
+    fecha: "2026-12-07",
+    cambios: [
+      "Cada mensaje del chat gasta muchos menos tokens: razonamiento «low» en gpt-oss, ficha compacta y solo los últimos 30 mensajes del historial. Así el cupo diario de Groq dura bastante más.",
+      "El aviso de fallo distingue el cupo DIARIO del límite por minuto y dice cuándo se renueva (p. ej. «cupo DIARIO de tokens agotado, se renueva en 1 h 2 min»).",
+      "Si Gemini está saturado (503), se reintenta tras unos segundos; el aviso dice «modelo saturado» en vez de «caído».",
+      "Si una IA devuelve una respuesta vacía, el aviso dice el motivo y el modelo.",
+    ],
+  },
   {
     version: "0.7.1",
     fecha: "2026-12-07",

@@ -72,7 +72,7 @@ async function crearPersonaje(b: Record<string, unknown>) {
   try {
     ({ valor: ficha } = await generarJSON({
       proveedores: PROVEEDORES, system, mensajes: [{ role: "user", content: usuario }],
-      esquema: ESQUEMA_FICHA, nombre: "ficha", temperatura: 1, maxTokens: 4096,
+      esquema: ESQUEMA_FICHA, nombre: "ficha", temperatura: 1, maxTokens: 4096, razonamiento: "low", esperaMax: 8_000,
       validar: (f: unknown) => validarFicha(f, ing), registrar,
     }));
   } catch (e) {
@@ -129,8 +129,11 @@ async function responder(b: Record<string, unknown>) {
   try {
     ({ valor: respuesta, ia } = await generarJSON({
       proveedores: PROVEEDORES, system: systemPersonaje(sesion.ficha, sesion.tono),
-      mensajes: mensajesChat(historial ?? [], nombre), esquema: ESQUEMA_RESPUESTA, nombre: "respuesta",
+      // Solo los últimos mensajes: el cupo de Groq va por tokens y el historial entero se reenvía cada vez
+      mensajes: mensajesChat((historial ?? []).slice(-LIMITES.HISTORIAL_CHAT), nombre), esquema: ESQUEMA_RESPUESTA, nombre: "respuesta",
       temperatura: 0.9, maxTokens: 1024, validar: validarRespuesta, registrar,
+      // Razonar poco (gpt-oss) ahorra muchos tokens; y si Gemini está saturado, un reintento corto
+      razonamiento: "low", esperaMax: 5_000,
     }));
   } catch (e) {
     registrar({ fallo: "responder", error: String(e) });

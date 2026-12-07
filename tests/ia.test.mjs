@@ -145,3 +145,16 @@ test("generarJSON informa de qué proveedor y modelo contestó", async () => {
   const b = await generarJSON({ proveedores: [{ nombre: "openrouter", clave: "a", modelo: "openrouter/free" }], validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn });
   assert.equal(b.ia, "openrouter/venice/uncensored:free", "el modelo real que eligió OpenRouter");
 });
+
+test("explicarFalloIA distingue cupo diario, por minuto y modelo saturado", async () => {
+  const { explicarFalloIA } = await import("../supabase/functions/cita/logica.js");
+  const ex = (proveedor, estado, mensaje) => explicarFalloIA({ fallos: [{ proveedor, estado, mensaje }] });
+  assert.match(ex("groq", 429, 'Groq 429: {"error":{"message":"Rate limit reached for model `openai/gpt-oss-120b` on tokens per day (TPD): Limit 200000, Used 199800, Requested 2400. Please try again in 1h2m5.3s."}}'),
+    /Groq: cupo DIARIO de tokens agotado, se renueva en 1 h 2 min \(429\)/);
+  assert.match(ex("groq", 429, "Rate limit reached on tokens per minute (TPM): Limit 8000. Please try again in 12.5s."), /límite de tokens por minuto, se renueva en 13 s/);
+  assert.match(ex("groq", 429, "Rate limit reached on requests per day (RPD). Please try again in 7m30s."), /cupo DIARIO de peticiones agotado, se renueva en 7 min/);
+  assert.match(ex("openrouter", 429, "Rate limit exceeded: free-models-per-day"), /cupo diario de modelos gratis/);
+  assert.match(ex("gemini", 503, 'Gemini 503: {"error":{"code":503,"message":"The model is overloaded. Please try again later.","status":"UNAVAILABLE"}}'), /modelo saturado ahora mismo/);
+  assert.match(ex("openrouter", 0, "OpenRouter sin contenido (length, venice/uncensored:free)"), /respuesta vacía \(length, venice\/uncensored:free\)/);
+  assert.doesNotMatch(ex("groq", 429, "Limit 200000, Used 199800"), /199800/);
+});
