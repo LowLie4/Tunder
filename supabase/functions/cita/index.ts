@@ -2,7 +2,7 @@
 // Acciones (POST JSON con campo "accion"): crear-personaje, responder, decidir.
 // Las claves de la IA solo existen aquí, como secretos de Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { generarJSON, MODELO_GEMINI, MODELO_GROQ } from "./ia.js";
+import { generarJSON, MODELO_GEMINI, MODELO_GROQ, MODELO_GROQ_RESERVA } from "./ia.js";
 import {
   AVISOS_LIMITE, datosPublicos, ESQUEMA_DECISION, explicarErrorInterno, explicarFalloIA, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
   GENEROS, LIMITES, MENSAJE_CANSANCIO, MENSAJE_LENTO, mensajeAmable, mensajesChat,
@@ -17,6 +17,8 @@ const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
 
 const PROVEEDORES = [
   { nombre: "groq", clave: env("GROQ_API_KEY"), modelo: env("MODELO_GROQ") || MODELO_GROQ },
+  // Mismo Groq, otro modelo: tiene su propio cupo por minuto
+  { nombre: "groq", clave: env("GROQ_API_KEY"), modelo: env("MODELO_GROQ_RESERVA") || MODELO_GROQ_RESERVA },
   { nombre: "gemini", clave: env("GEMINI_API_KEY"), modelo: env("MODELO_GEMINI") || MODELO_GEMINI },
 ];
 const ORIGENES = env("ORIGENES_PERMITIDOS") ? env("ORIGENES_PERMITIDOS").split(",").map((s) => s.trim()) : ORIGENES_POR_DEFECTO;
@@ -176,6 +178,8 @@ async function decidir(b: Record<string, unknown>) {
     ({ valor: decision } = await generarJSON({
       proveedores: PROVEEDORES, system, mensajes: [{ role: "user", content: usuario }],
       esquema: ESQUEMA_DECISION, nombre: "decision", temperatura: 0.7, maxTokens: 4096,
+      // La decisión puede esperar: si Groq dice «límite por minuto», esperamos y reintentamos
+      razonamiento: "low", esperaMax: 45_000,
       validar: (d: unknown) => validarDecision(d, jugadores), registrar,
     }));
   } catch (e) {

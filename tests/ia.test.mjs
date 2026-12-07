@@ -65,3 +65,43 @@ test("explicarFalloIA traduce los fallos de cada proveedor sin texto crudo", asy
   assert.match(explicarFalloIA({ fallos: [{ proveedor: "groq", estado: 401, mensaje: "Invalid API Key" }] }), /clave no válida/);
   assert.match(explicarFalloIA({ fallos: [{ proveedor: "gemini", estado: 0, mensaje: "Gemini sin contenido (SAFETY)" }] }), /filtro de contenido/);
 });
+
+test("leerEspera entiende retry-after y el «try again in» de Groq", async () => {
+  const { leerEspera } = await import("../supabase/functions/cita/ia.js");
+  assert.equal(leerEspera({ get: () => "7" }), 7000);
+  assert.equal(leerEspera(null, "Please try again in 12.5s. Visit…"), 12500);
+  assert.equal(leerEspera(null, "Please try again in 1m3.2s"), 63200);
+  assert.equal(leerEspera(null, "Please try again in 450ms"), 450);
+  assert.equal(leerEspera(null, "nada"), null);
+});
+
+test("generarJSON espera y reintenta un 429 si hay presupuesto, y luego prueba el modelo de reserva", async () => {
+  const esperas = [];
+  const esperar = async (ms) => { esperas.push(ms); };
+  const cuerpos = [];
+  let n = 0;
+  const ok = { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '{"ok":1}' } }] }) };
+  const limite = { ok: false, status: 429, headers: { get: () => null }, text: async () => "Rate limit reached on tokens per minute (TPM). Please try again in 4s." };
+  // Con presupuesto: espera 4 s (+0,5) y a la segunda va
+  const fetchFn = async (url, op) => { cuerpos.push(JSON.parse(op.body)); return ++n === 1 ? limite : ok; };
+  const r = await generarJSON({
+    proveedores: [{ nombre: "groq", clave: "a", modelo: "openai/gpt-oss-120b" }],
+    validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn, esperar, esperaMax: 45_000, razonamiento: "low",
+  });
+  assert.deepEqual(r.valor, { ok: 1 });
+  assert.deepEqual(esperas, [4500]);
+  assert.equal(cuerpos[0].reasoning_effort, "low");
+  assert.equal(cuerpos[0].model, "openai/gpt-oss-120b");
+
+  // Sin presupuesto (chat): no espera y pasa al modelo de reserva de Groq
+  esperas.length = 0; cuerpos.length = 0;
+  const fetch2 = async (url, op) => { const b = JSON.parse(op.body); cuerpos.push(b); return b.model.includes("120b") ? limite : ok; };
+  const r2 = await generarJSON({
+    proveedores: [{ nombre: "groq", clave: "a", modelo: "openai/gpt-oss-120b" }, { nombre: "groq", clave: "a", modelo: "openai/gpt-oss-20b" }],
+    validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn: fetch2, esperar,
+  });
+  assert.deepEqual(r2.valor, { ok: 1 });
+  assert.deepEqual(esperas, []);
+  assert.deepEqual(cuerpos.map((c) => c.model), ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+  assert.equal(cuerpos[0].reasoning_effort, undefined);
+});

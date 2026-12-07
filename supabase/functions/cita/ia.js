@@ -3,14 +3,30 @@
 
 export const MODELO_GROQ = "openai/gpt-oss-120b";
 export const MODELO_GEMINI = "gemini-3.5-flash-lite";
+// Reserva dentro de Groq: cada modelo tiene su propio cupo por minuto.
+export const MODELO_GROQ_RESERVA = "openai/gpt-oss-20b";
 
 export class ErrorIA extends Error {
-  constructor(mensaje, { proveedor, estado = 0 } = {}) {
+  constructor(mensaje, { proveedor, estado = 0, esperaMs = null } = {}) {
     super(mensaje);
     this.proveedor = proveedor;
     this.estado = estado; // código HTTP (0 = red / formato)
+    this.esperaMs = esperaMs; // cuánto pide esperar el proveedor antes de reintentar (429)
   }
 }
+
+/** Milisegundos que pide esperar un 429: cabecera retry-after o «try again in 12.5s» / «in 1m3s» del cuerpo. */
+export function leerEspera(cabeceras, cuerpo = "") {
+  const ra = Number(cabeceras?.get?.("retry-after"));
+  if (Number.isFinite(ra) && ra > 0) return Math.ceil(ra * 1000);
+  const m = String(cuerpo).match(/try again in (?:(\d+)m)?(\d+(?:\.\d+)?)s/i);
+  if (m) return Math.ceil(((Number(m[1] ?? 0) * 60) + Number(m[2])) * 1000);
+  const ms = String(cuerpo).match(/try again in (\d+(?:\.\d+)?)ms/i);
+  if (ms) return Math.ceil(Number(ms[1]));
+  return null;
+}
+
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Extrae el JSON aunque venga envuelto en ```json ... ``` o con texto alrededor. */
 export function parsearJSON(texto) {
@@ -30,7 +46,7 @@ export function parsearJSON(texto) {
  * Groq: API compatible con OpenAI. Salida estructurada con response_format json_schema.
  * mensajes: [{ role: "user"|"assistant", content }]
  */
-export async function llamarGroq({ clave, modelo = MODELO_GROQ, system, mensajes, esquema, nombre, temperatura = 0.9, maxTokens = 2048, fetchFn = fetch }) {
+export async function llamarGroq({ clave, modelo = MODELO_GROQ, system, mensajes, esquema, nombre, temperatura = 0.9, maxTokens = 2048, razonamiento = null, fetchFn = fetch }) {
   const resp = await fetchFn("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${clave}` },
@@ -40,9 +56,16 @@ export async function llamarGroq({ clave, modelo = MODELO_GROQ, system, mensajes
       response_format: { type: "json_schema", json_schema: { name: nombre, strict: true, schema: esquema } },
       temperature: temperatura,
       max_completion_tokens: maxTokens,
+      // Los modelos gpt-oss razonan antes de contestar; «low» gasta muchos menos tokens
+      ...(razonamiento && /gpt-oss/.test(modelo) ? { reasoning_effort: razonamiento } : {}),
     }),
   });
-  if (!resp.ok) throw new ErrorIA(`Groq ${resp.status}: ${(await resp.text()).slice(0, 300)}`, { proveedor: "groq", estado: resp.status });
+  if (!resp.ok) {
+    const cuerpo = await resp.text();
+    throw new ErrorIA(`Groq ${resp.status}: ${cuerpo.slice(0, 300)}`, {
+      proveedor: "groq", estado: resp.status, esperaMs: resp.status === 429 ? leerEspera(resp.headers, cuerpo) : null,
+    });
+  }
   const datos = await resp.json();
   const contenido = datos?.choices?.[0]?.message?.content;
   if (!contenido) throw new ErrorIA("Groq sin contenido", { proveedor: "groq" });
@@ -78,7 +101,12 @@ export async function llamarGemini({ clave, modelo = MODELO_GEMINI, system, mens
       },
     }),
   });
-  if (!resp.ok) throw new ErrorIA(`Gemini ${resp.status}: ${(await resp.text()).slice(0, 300)}`, { proveedor: "gemini", estado: resp.status });
+  if (!resp.ok) {
+    const cuerpo = await resp.text();
+    throw new ErrorIA(`Gemini ${resp.status}: ${cuerpo.slice(0, 300)}`, {
+      proveedor: "gemini", estado: resp.status, esperaMs: resp.status === 429 || resp.status === 503 ? leerEspera(resp.headers, cuerpo) : null,
+    });
+  }
   const datos = await resp.json();
   const texto = datos?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("");
   if (!texto) throw new ErrorIA(`Gemini sin contenido (${datos?.candidates?.[0]?.finishReason ?? datos?.promptFeedback?.blockReason ?? "?"})`, { proveedor: "gemini" });
@@ -90,20 +118,34 @@ export async function llamarGemini({ clave, modelo = MODELO_GEMINI, system, mens
  * validación), pasa al siguiente. `validar` recibe el JSON y devuelve el valor final o lanza.
  * proveedores: [{ nombre: "groq"|"gemini", clave, modelo }]
  */
-export async function generarJSON({ proveedores, validar, fetchFn = fetch, registrar = () => {}, ...peticion }) {
+export async function generarJSON({ proveedores, validar, fetchFn = fetch, registrar = () => {}, esperaMax = 0, esperar = dormir, ...peticion }) {
   const errores = [];
-  const fallos = []; // { proveedor, estado, mensaje } para explicar el fallo al jugador
+  const fallos = []; // { proveedor, modelo, estado, mensaje } para explicar el fallo al jugador
+  // esperaMax: milisegundos que, en total, estamos dispuestos a esperar si un proveedor
+  // dice «límite por minuto, prueba en X s» (solo merece la pena en la decisión final).
+  let presupuesto = esperaMax;
+  const vistos = new Set();
   for (const p of proveedores) {
-    if (!p.clave) continue;
+    if (!p.clave || vistos.has(`${p.nombre}/${p.modelo}`)) continue;
+    vistos.add(`${p.nombre}/${p.modelo}`);
     const llamar = p.nombre === "gemini" ? llamarGemini : llamarGroq;
-    try {
-      const r = await llamar({ ...peticion, clave: p.clave, modelo: p.modelo, fetchFn });
-      registrar({ proveedor: r.proveedor, uso: r.uso });
-      return { valor: validar(r.json), proveedor: r.proveedor };
-    } catch (e) {
-      errores.push(`${p.nombre}: ${e.message}`);
-      fallos.push({ proveedor: p.nombre, estado: e.estado ?? 0, mensaje: String(e.message ?? "") });
-      registrar({ proveedor: p.nombre, error: e.message });
+    for (let intento = 0; ; intento++) {
+      try {
+        const r = await llamar({ ...peticion, clave: p.clave, modelo: p.modelo, fetchFn });
+        registrar({ proveedor: r.proveedor, modelo: p.modelo, uso: r.uso, intento });
+        return { valor: validar(r.json), proveedor: r.proveedor };
+      } catch (e) {
+        registrar({ proveedor: p.nombre, modelo: p.modelo, error: e.message, intento });
+        const espera = e.esperaMs ?? (e.estado === 429 || e.estado === 503 ? 3000 : null);
+        if (espera != null && intento < 2 && espera + 500 <= presupuesto) {
+          presupuesto -= espera + 500;
+          await esperar(espera + 500);
+          continue;
+        }
+        errores.push(`${p.nombre} ${p.modelo ?? ""}: ${e.message}`);
+        fallos.push({ proveedor: p.nombre, modelo: p.modelo, estado: e.estado ?? 0, mensaje: String(e.message ?? "") });
+        break;
+      }
     }
   }
   const err = new ErrorIA(errores.length ? errores.join(" | ") : "no hay proveedores configurados", { proveedor: "todos" });

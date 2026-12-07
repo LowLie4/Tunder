@@ -1,7 +1,16 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.6.3";
+export const VERSION = "0.6.4";
 
 export const CHANGELOG = [
+  {
+    version: "0.6.4",
+    fecha: "2026-12-07",
+    cambios: [
+      "Decisión final más fiable: si Groq responde «límite por minuto» (429), la función espera lo que pide Groq y reintenta (hasta 45 s en total) en lugar de rendirse.",
+      "Nuevo modelo de reserva dentro de Groq (gpt-oss-20b, con su propio cupo) antes de pasar a Gemini, en el chat y en la decisión.",
+      "La decisión pide razonamiento «low» a Groq para gastar menos tokens por minuto.",
+    ],
+  },
   {
     version: "0.6.3",
     fecha: "2026-12-07",

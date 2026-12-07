@@ -403,7 +403,9 @@ export function explicarFalloIA(e) {
   if (!fallos.length) {
     return /no hay proveedores/.test(String(e?.message)) ? "la IA está fallando: no hay claves de IA configuradas en el servidor" : "la IA está fallando: error desconocido";
   }
-  return "la IA está fallando: " + fallos.map((f) => `${NOMBRE_PROVEEDOR[f.proveedor] ?? f.proveedor}: ${causaFallo(f)}`).join(" · ");
+  const varios = (n) => fallos.filter((f) => f.proveedor === n).length > 1;
+  const etiqueta = (f) => (NOMBRE_PROVEEDOR[f.proveedor] ?? f.proveedor) + (varios(f.proveedor) && f.modelo ? ` ${String(f.modelo).split("/").pop()}` : "");
+  return "la IA está fallando: " + fallos.map((f) => `${etiqueta(f)}: ${causaFallo(f)}`).join(" · ");
 }
 
 /**

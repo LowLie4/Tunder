@@ -38,7 +38,7 @@ También puedes **jugar en solitario** sin crear sala.
 
 - **Frontend estático** (HTML + JS con módulos ES, sin compilar), publicado en GitHub Pages.
 - **Edge Function de Supabase** `cita`: proxy seguro hacia la IA. Las claves solo viven ahí como secretos.
-- **IA gratuita**: Groq (`openai/gpt-oss-120b`) como principal y Google Gemini (`gemini-3.5-flash-lite`) como reserva si el primero falla o se queda sin cupo.
+- **IA gratuita**: Groq (`openai/gpt-oss-120b`) como principal, Groq `openai/gpt-oss-20b` como primera reserva (cada modelo de Groq tiene su propio cupo por minuto) y Google Gemini (`gemini-3.5-flash-lite`) como última reserva. En la decisión final, si Groq responde 429 (límite por minuto), la función espera lo que pide y reintenta (hasta 45 s).
 - La ficha secreta del personaje se guarda en la base de datos; el navegador solo ve nombre, edad, profesión, ciudad y su frase de presentación.
 
 ### Acciones de la función
@@ -69,7 +69,7 @@ También puedes **jugar en solitario** sin crear sala.
    supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=...
    supabase functions deploy cita --no-verify-jwt
    ```
-   Variables opcionales: `MODELO_GROQ`, `MODELO_GEMINI`, `LIMITE_DIARIO`, `ORIGENES_PERMITIDOS` (separados por comas).
+   Variables opcionales: `MODELO_GROQ`, `MODELO_GROQ_RESERVA`, `MODELO_GEMINI`, `LIMITE_DIARIO`, `ORIGENES_PERMITIDOS` (separados por comas).
 4. **Cliente**: pon la URL de tu función en `js/config.js` (la URL usa el *slug* de la función, el que aparece en la dirección del panel de Supabase).
 5. **GitHub Pages**: en el repositorio, *Settings → Pages → Build and deployment → Source: Deploy from a branch*, rama `main`, carpeta `/ (root)`. En un par de minutos estará en `https://lowlie4.github.io/Tunder/`.
 
