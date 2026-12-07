@@ -1,7 +1,15 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.6.2";
+export const VERSION = "0.6.3";
 
 export const CHANGELOG = [
+  {
+    version: "0.6.3",
+    fecha: "2026-12-07",
+    cambios: [
+      "Los errores internos de la función (500) también explican la causa en pequeño, p. ej. si falta ejecutar una migración de la base de datos (como la del tono fuego).",
+      "Si la base de datos rechaza los datos, el juego ya no repite la petición.",
+    ],
+  },
   {
     version: "0.6.2",
     fecha: "2026-12-06",

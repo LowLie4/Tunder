@@ -38,7 +38,8 @@ export function crearClienteApi({ url, fetchFn = (...a) => fetch(...a), esperar 
         ultimoError = new Error(cuerpo.mensaje || `Error ${resp.status}`);
         ultimoError.estado = resp.status;
         ultimoError.aviso = cuerpo.aviso;
-        if (cuerpo.error === "ia") break; // el servidor ya probó todas las IA: no insistir
+        // El servidor ya probó todas las IA, o la base de datos rechaza los datos: no insistir
+        if (cuerpo.error === "ia" || /migración|base de datos/.test(cuerpo.aviso ?? "")) break;
       } catch (e) {
         if (e.estado && e.estado < 500 && e.estado !== 408) throw e;
         ultimoError = e;

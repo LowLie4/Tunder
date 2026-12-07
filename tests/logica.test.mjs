@@ -177,3 +177,11 @@ test("objetivos secretos: el prompt usa el texto del servidor y se valida el cum
   }, js);
   assert.deepEqual(d.valoraciones.map((v) => v.objetivo_cumplido), [true, false, false]);
 });
+
+test("explicarErrorInterno da una causa útil para los errores de base de datos", async () => {
+  const { explicarErrorInterno } = await import("../supabase/functions/cita/logica.js");
+  assert.match(explicarErrorInterno({ code: "23514", message: 'new row violates check constraint "citas_sesiones_tono_check"' }), /tono_fuego\.sql/);
+  assert.match(explicarErrorInterno({ code: "PGRST202", message: "x" }), /función SQL/);
+  assert.match(explicarErrorInterno({ code: "XX000" }), /XX000/);
+  assert.equal(explicarErrorInterno(new Error("boom")), "error interno de la función");
+});

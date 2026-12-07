@@ -406,6 +406,22 @@ export function explicarFalloIA(e) {
   return "la IA está fallando: " + fallos.map((f) => `${NOMBRE_PROVEEDOR[f.proveedor] ?? f.proveedor}: ${causaFallo(f)}`).join(" · ");
 }
 
+/**
+ * Explicación corta de un error interno (sobre todo de la base de datos) para el jugador.
+ * Usa el código de Postgres/PostgREST, que no contiene datos sensibles.
+ */
+export function explicarErrorInterno(e) {
+  const codigo = String(e?.code ?? "");
+  const m = String(e?.message ?? "");
+  if (codigo === "23514" && m.includes("tono")) return "la base de datos no acepta este tono: falta ejecutar en Supabase la migración 20261206000000_tono_fuego.sql";
+  if (codigo === "23514") return "la base de datos ha rechazado los datos (restricción 23514)";
+  if (codigo === "42883" || codigo === "PGRST202") return "falta una función SQL en la base de datos (¿se ejecutó la migración de citas?)";
+  if (codigo === "42P01" || codigo === "PGRST205") return "falta una tabla en la base de datos (¿se ejecutó la migración de citas?)";
+  if (codigo === "42703" || codigo === "PGRST204") return "a la base de datos le falta una columna (migración pendiente)";
+  if (codigo) return `error de la base de datos (${codigo})`;
+  return "error interno de la función";
+}
+
 export const AVISOS_LIMITE = {
   POR_MINUTO: `límite del juego: más de ${LIMITES.MENSAJES_POR_MINUTO} mensajes por minuto`,
   POR_JUGADOR: `límite del juego: ya te ha contestado ${LIMITES.RESPUESTAS_POR_JUGADOR} veces en esta cita`,

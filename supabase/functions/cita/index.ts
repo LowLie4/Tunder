@@ -4,7 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generarJSON, MODELO_GEMINI, MODELO_GROQ } from "./ia.js";
 import {
-  AVISOS_LIMITE, datosPublicos, ESQUEMA_DECISION, explicarFalloIA, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
+  AVISOS_LIMITE, datosPublicos, ESQUEMA_DECISION, explicarErrorInterno, explicarFalloIA, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
   GENEROS, LIMITES, MENSAJE_CANSANCIO, MENSAJE_LENTO, mensajeAmable, mensajesChat,
   ORIGENES_POR_DEFECTO, origenPermitido, pausaEscribiendo, promptCrearFicha, promptDecision,
   sortearIngredientes, systemPersonaje, TONOS, validarDecision, validarEntradaResponder,
@@ -220,6 +220,6 @@ Deno.serve(async (req) => {
     return json(r.cuerpo, r.estado, origen);
   } catch (e) {
     console.error("[cita] error", e);
-    return json({ error: "interno", mensaje: "Algo ha fallado. Inténtalo de nuevo." }, 500, origen);
+    return json({ error: "interno", mensaje: "Algo ha fallado. Inténtalo de nuevo.", aviso: explicarErrorInterno(e) }, 500, origen);
   }
 });
