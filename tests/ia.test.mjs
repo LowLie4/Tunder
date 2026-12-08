@@ -106,44 +106,15 @@ test("generarJSON espera y reintenta un 429 si hay presupuesto, y luego prueba e
   assert.equal(cuerpos[0].reasoning_effort, undefined);
 });
 
-test("OpenRouter: formato compatible, esquema en el system, reserva openrouter/free y errores dentro de un 200", async () => {
-  const { llamarOpenRouter } = await import("../supabase/functions/cita/ia.js");
-  let enviado, cabeceras;
-  const ok = async (url, op) => { enviado = JSON.parse(op.body); cabeceras = op.headers; return respuesta(200, { model: "x/y:free", choices: [{ message: { content: '```json\n{"texto":"ey"}\n```' } }] }); };
-  const r = await llamarOpenRouter({ clave: "k", modelo: "nousresearch/hermes:free", system: "Eres X", mensajes: [{ role: "user", content: "hola" }], esquema: { type: "object" }, nombre: "r", fetchFn: ok });
-  assert.deepEqual(r.json, { texto: "ey" });
-  assert.equal(r.proveedor, "openrouter");
-  assert.deepEqual(enviado.models, ["nousresearch/hermes:free", "openrouter/free"]);
-  assert.match(enviado.messages[0].content, /Eres X[\s\S]*Responde SOLO con un objeto JSON/);
-  assert.equal(cabeceras.Authorization, "Bearer k");
-  // Por defecto solo openrouter/free (sin lista de reserva)
-  await llamarOpenRouter({ clave: "k", system: "", mensajes: [], esquema: {}, nombre: "r", fetchFn: ok });
-  assert.equal(enviado.model, "openrouter/free");
-  assert.equal(enviado.models, undefined);
-  // Error dentro de un 200
-  const malo = async () => respuesta(200, { error: { code: 429, message: "Rate limit exceeded: free-models-per-day" } });
-  await assert.rejects(llamarOpenRouter({ clave: "k", system: "", mensajes: [], esquema: {}, nombre: "r", fetchFn: malo }), (e) => e.proveedor === "openrouter" && e.estado === 429);
-});
-
-test("generarJSON usa OpenRouter y ORDEN_IA cambia el orden", async () => {
-  const { ordenarProveedores, explicarFalloIA } = await import("../supabase/functions/cita/logica.js");
-  const base = [{ nombre: "groq", modelo: "a" }, { nombre: "groq", modelo: "b" }, { nombre: "openrouter" }, { nombre: "gemini" }];
-  assert.deepEqual(ordenarProveedores(base, "").map((p) => p.nombre), ["groq", "groq", "openrouter", "gemini"]);
-  assert.deepEqual(ordenarProveedores(base, "openrouter, groq").map((p) => p.nombre + (p.modelo ?? "")), ["openrouter", "groqa", "groqb", "gemini"]);
-  const fetchFn = async (url) => url.includes("openrouter") ? respuesta(200, { choices: [{ message: { content: '{"ok":1}' } }] }) : respuesta(429, {});
-  const r = await generarJSON({ proveedores: [{ nombre: "groq", clave: "a" }, { nombre: "openrouter", clave: "b", modelo: "openrouter/free" }], validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn });
-  assert.equal(r.proveedor, "openrouter");
-  assert.match(explicarFalloIA({ fallos: [{ proveedor: "openrouter", estado: 429, mensaje: "x" }] }), /OpenRouter: límite gratuito/);
-});
-
 test("generarJSON informa de qué proveedor y modelo contestó", async () => {
-  const fetchFn = async (url) => url.includes("openrouter")
-    ? respuesta(200, { model: "venice/uncensored:free", choices: [{ message: { content: '{"ok":1}' } }] })
-    : respuesta(200, { choices: [{ message: { content: '{"ok":1}' } }] });
-  const a = await generarJSON({ proveedores: [{ nombre: "groq", clave: "a", modelo: "openai/gpt-oss-120b" }], validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn });
-  assert.equal(a.ia, "groq/openai/gpt-oss-120b");
-  const b = await generarJSON({ proveedores: [{ nombre: "openrouter", clave: "a", modelo: "openrouter/free" }], validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn });
-  assert.equal(b.ia, "openrouter/venice/uncensored:free", "el modelo real que eligió OpenRouter");
+  const fetchFn = async (url) => url.includes("groq")
+    ? respuesta(429, {})
+    : respuesta(200, { candidates: [{ content: { parts: [{ text: '{"ok":1}' }] } }] });
+  const r = await generarJSON({
+    proveedores: [{ nombre: "groq", clave: "a", modelo: "openai/gpt-oss-120b" }, { nombre: "gemini", clave: "b", modelo: "gemini-x" }],
+    validar: (j) => j, system: "", mensajes: [], esquema: {}, fetchFn,
+  });
+  assert.equal(r.ia, "gemini/gemini-x");
 });
 
 test("explicarFalloIA distingue cupo diario, por minuto y modelo saturado", async () => {
@@ -153,8 +124,7 @@ test("explicarFalloIA distingue cupo diario, por minuto y modelo saturado", asyn
     /Groq: cupo DIARIO de tokens agotado, se renueva en 1 h 2 min \(429\)/);
   assert.match(ex("groq", 429, "Rate limit reached on tokens per minute (TPM): Limit 8000. Please try again in 12.5s."), /límite de tokens por minuto, se renueva en 13 s/);
   assert.match(ex("groq", 429, "Rate limit reached on requests per day (RPD). Please try again in 7m30s."), /cupo DIARIO de peticiones agotado, se renueva en 7 min/);
-  assert.match(ex("openrouter", 429, "Rate limit exceeded: free-models-per-day"), /cupo diario de modelos gratis/);
   assert.match(ex("gemini", 503, 'Gemini 503: {"error":{"code":503,"message":"The model is overloaded. Please try again later.","status":"UNAVAILABLE"}}'), /modelo saturado ahora mismo/);
-  assert.match(ex("openrouter", 0, "OpenRouter sin contenido (length, venice/uncensored:free)"), /respuesta vacía \(length, venice\/uncensored:free\)/);
+  assert.match(ex("gemini", 0, "Gemini sin contenido (MAX_TOKENS)"), /respuesta vacía \(max_tokens\)/);
   assert.doesNotMatch(ex("groq", 429, "Limit 200000, Used 199800"), /199800/);
 });

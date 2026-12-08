@@ -1,7 +1,15 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.7.2";
+export const VERSION = "0.8.0";
 
 export const CHANGELOG = [
+  {
+    version: "0.8.0",
+    fecha: "2026-12-08",
+    cambios: [
+      "Se quita OpenRouter (y ORDEN_IA): la IA vuelve a ser solo Groq (gpt-oss-120b y gpt-oss-20b de reserva) y Gemini como última reserva.",
+      "Se mantienen el ahorro de tokens, los avisos de fallo detallados y el «qué IA ha contestado» del final.",
+    ],
+  },
   {
     version: "0.7.2",
     fecha: "2026-12-07",

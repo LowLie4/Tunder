@@ -384,17 +384,7 @@ export function validarDecision(d, jugadores) {
 // Explicación corta del fallo de la IA para enseñarla al jugador en pequeño.
 // Nunca incluye el texto crudo del proveedor (solo una causa conocida y el código).
 // ---------------------------------------------------------------------------
-const NOMBRE_PROVEEDOR = { groq: "Groq", gemini: "Gemini", openrouter: "OpenRouter" };
-
-/**
- * Ordena los proveedores según ORDEN_IA (p. ej. "openrouter,groq,gemini"). Los que no
- * aparecen van detrás en su orden original; los que no tienen clave se saltan después.
- */
-export function ordenarProveedores(proveedores, orden = "") {
-  const lista = String(orden).toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
-  const pos = (p) => { const i = lista.indexOf(p.nombre); return i < 0 ? lista.length : i; };
-  return proveedores.map((p, i) => ({ p, i })).sort((a, b) => pos(a.p) - pos(b.p) || a.i - b.i).map((x) => x.p);
-}
+const NOMBRE_PROVEEDOR = { groq: "Groq", gemini: "Gemini" };
 
 /** «try again in 2h13m5.5s» / «in 12.3s» → «2 h 13 min» / «12 s». */
 function cuandoReintentar(m) {
@@ -417,8 +407,6 @@ function causaFallo({ estado, mensaje }) {
     if (m.includes("requests per day") || m.includes("(rpd)")) return `cupo DIARIO de peticiones agotado${cuando} (429)`;
     if (m.includes("tokens per minute") || m.includes("(tpm)")) return `límite de tokens por minuto${cuando} (429)`;
     if (m.includes("requests per minute") || m.includes("(rpm)")) return `límite de peticiones por minuto${cuando} (429)`;
-    if (m.includes("free-models-per-day")) return "cupo diario de modelos gratis agotado (429)";
-    if (m.includes("free-models-per-min")) return "límite por minuto de modelos gratis (429)";
   }
   if (estado === 503 && (m.includes("overloaded") || m.includes("unavailable"))) return "modelo saturado ahora mismo, no es que la API esté caída (503)";
   if (estado === 401 || estado === 403 || m.includes("invalid api key") || m.includes("api key not valid")) return `clave no válida o sin permiso (${estado || "clave"})`;

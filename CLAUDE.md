@@ -14,8 +14,8 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
 - Tests: `node --test tests/*.test.mjs` para toda la lógica pura.
 
 ## IA del personaje
-- Proveedores con plan gratuito: **Groq** (principal), **OpenRouter** (modelos `:free`, opcional) y **Google Gemini** (reserva). Orden configurable con `ORDEN_IA`. Modelos en constantes / variables de entorno (`MODELO_GROQ`, `MODELO_GROQ_RESERVA`, `MODELO_OPENROUTER`, `MODELO_GEMINI`). Groq limita tokens por minuto y por modelo: la decisión final espera y reintenta los 429.
-- **Las claves NUNCA van en el navegador ni en el repositorio.** Solo como secretos de Supabase (`supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=... OPENROUTER_API_KEY=...`).
+- Proveedores con plan gratuito: **Groq** (principal, dos modelos) y **Google Gemini** (reserva). Modelos en constantes / variables de entorno (`MODELO_GROQ`, `MODELO_GROQ_RESERVA`, `MODELO_GEMINI`). Groq limita tokens por minuto y por modelo: la decisión final espera y reintenta los 429.
+- **Las claves NUNCA van en el navegador ni en el repositorio.** Solo como secretos de Supabase (`supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=...`).
 - Todas las llamadas pasan por la Supabase Edge Function `supabase/functions/cita/` (acciones `crear-personaje`, `responder`, `decidir`).
 - La ficha secreta del personaje vive en la tabla `citas_sesiones`; el cliente solo recibe `session_id` y datos públicos hasta la revelación.
 - El servidor valida siempre el JSON de la IA antes de devolverlo. Los errores de la IA se convierten en un mensaje amable del personaje.
