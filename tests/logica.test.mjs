@@ -187,3 +187,25 @@ test("explicarErrorInterno da una causa útil para los errores de base de datos"
   assert.match(explicarErrorInterno({ code: "XX000" }), /XX000/);
   assert.equal(explicarErrorInterno(new Error("boom")), "error interno de la función");
 });
+
+test("estado de las IA: clasificación, nombres cortos y memoria con caducidad", async () => {
+  const { crearMonitorIA, clasificarResultado, nombreCorto, idProveedor } = await import("../supabase/functions/cita/logica.js");
+  assert.equal(nombreCorto({ nombre: "groq", modelo: "openai/gpt-oss-120b" }), "Groq 120b");
+  assert.equal(nombreCorto({ nombre: "gemini", modelo: "gemini-3.5-flash-lite" }), "Gemini");
+  assert.equal(clasificarResultado({ ok: true }).estado, "ok");
+  assert.equal(clasificarResultado({ sinClave: true }).estado, "sin-clave");
+  const diario = clasificarResultado({ ok: false, estado: 429, mensaje: "Rate limit reached on tokens per day (TPD). Please try again in 3h5m2s." });
+  assert.equal(diario.estado, "limitado");
+  assert.match(diario.detalle, /cupo DIARIO de tokens agotado, se renueva en 3 h 5 min/);
+  assert.equal(clasificarResultado({ ok: false, estado: 503, mensaje: "The model is overloaded" }).estado, "limitado");
+  assert.equal(clasificarResultado({ ok: false, estado: 401, mensaje: "Invalid API Key" }).estado, "caido");
+  assert.equal(clasificarResultado(null).estado, "desconocido");
+
+  const m = crearMonitorIA(1000);
+  const ps = [{ nombre: "groq", modelo: "openai/gpt-oss-120b" }, { nombre: "gemini", modelo: "g" }];
+  m.anotar(idProveedor(ps[0]), { ok: true }, 0);
+  assert.ok(m.reciente(idProveedor(ps[0]), 500));
+  assert.ok(!m.reciente(idProveedor(ps[0]), 1500), "caduca y se vuelve a probar");
+  const r = m.resumen(ps, 2000);
+  assert.deepEqual(r.map((x) => [x.nombre, x.estado, x.hace_s]), [["Groq 120b", "ok", 2], ["Gemini", "desconocido", null]]);
+});

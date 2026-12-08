@@ -1,7 +1,15 @@
 // Versión del juego e historial de cambios (la entrada nueva va al principio).
-export const VERSION = "0.8.0";
+export const VERSION = "0.8.1";
 
 export const CHANGELOG = [
+  {
+    version: "0.8.1",
+    fecha: "2026-12-08",
+    cambios: [
+      "En la portada, abajo y en pequeño, se ve el estado de cada IA (Groq 120b, Groq 20b, Gemini) con un puntito: verde disponible, ámbar con límite o saturada, rojo caída o mal configurada, gris sin datos. Al tocarlo se ve el motivo.",
+      "Nueva acción «estado-ia»: el servidor prueba cada IA como mucho una vez cada 2 minutos (una petición mínima) y además aprovecha el resultado de las partidas reales.",
+    ],
+  },
   {
     version: "0.8.0",
     fecha: "2026-12-08",

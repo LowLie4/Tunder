@@ -62,5 +62,8 @@ export function crearClienteApi({ url, fetchFn = (...a) => fetch(...a), esperar 
     },
 
     decidir: ({ session_id, jugadores }) => llamar("decidir", { session_id, jugadores }),
+
+    /** [{ id, nombre, estado: ok|limitado|caido|sin-clave|desconocido, detalle, hace_s }] */
+    estadoIA: async () => (await llamar("estado-ia", {})).ias ?? [],
   };
 }

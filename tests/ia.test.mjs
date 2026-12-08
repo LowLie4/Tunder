@@ -128,3 +128,17 @@ test("explicarFalloIA distingue cupo diario, por minuto y modelo saturado", asyn
   assert.match(ex("gemini", 0, "Gemini sin contenido (MAX_TOKENS)"), /respuesta vacía \(max_tokens\)/);
   assert.doesNotMatch(ex("groq", 429, "Limit 200000, Used 199800"), /199800/);
 });
+
+test("sondearProveedor: cualquier 200 es disponible; si no, devuelve estado y mensaje", async () => {
+  const { sondearProveedor } = await import("../supabase/functions/cita/ia.js");
+  let cuerpo;
+  const ok = await sondearProveedor({ nombre: "groq", clave: "k", modelo: "openai/gpt-oss-120b" }, async (url, op) => { cuerpo = JSON.parse(op.body); return respuesta(200, {}); });
+  assert.deepEqual(ok, { ok: true });
+  assert.equal(cuerpo.max_completion_tokens, 16, "prueba mínima");
+  assert.equal(cuerpo.reasoning_effort, "low");
+  const lim = await sondearProveedor({ nombre: "gemini", clave: "k", modelo: "g" }, async () => respuesta(503, { error: { message: "overloaded" } }));
+  assert.equal(lim.ok, false);
+  assert.equal(lim.estado, 503);
+  const red = await sondearProveedor({ nombre: "groq", clave: "k", modelo: "m" }, async () => { throw new TypeError("fetch failed"); });
+  assert.deepEqual([red.ok, red.estado], [false, 0]);
+});

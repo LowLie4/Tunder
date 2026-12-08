@@ -2,9 +2,9 @@
 // Acciones (POST JSON con campo "accion"): crear-personaje, responder, decidir.
 // Las claves de la IA solo existen aquí, como secretos de Supabase.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { generarJSON, MODELO_GEMINI, MODELO_GROQ, MODELO_GROQ_RESERVA } from "./ia.js";
+import { generarJSON, MODELO_GEMINI, MODELO_GROQ, MODELO_GROQ_RESERVA, sondearProveedor } from "./ia.js";
 import {
-  AVISOS_LIMITE, datosPublicos, ESQUEMA_DECISION, explicarErrorInterno, explicarFalloIA, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
+  AVISOS_LIMITE, crearMonitorIA, datosPublicos, idProveedor, ESQUEMA_DECISION, explicarErrorInterno, explicarFalloIA, ESQUEMA_FICHA, ESQUEMA_RESPUESTA, esIdJugador, esUuid,
   GENEROS, LIMITES, MENSAJE_CANSANCIO, MENSAJE_LENTO, mensajeAmable, mensajesChat,
   ORIGENES_POR_DEFECTO, origenPermitido, pausaEscribiendo, promptCrearFicha, promptDecision,
   sortearIngredientes, systemPersonaje, TONOS, validarDecision, validarEntradaResponder,
@@ -25,7 +25,31 @@ const PROVEEDORES = [
 const ORIGENES = env("ORIGENES_PERMITIDOS") ? env("ORIGENES_PERMITIDOS").split(",").map((s) => s.trim()) : ORIGENES_POR_DEFECTO;
 const LIMITE_DIARIO = Number(env("LIMITE_DIARIO")) || 1200;
 
-const registrar = (info: unknown) => console.log("[ia]", JSON.stringify(info));
+// Estado de cada IA: lo alimentan las partidas reales y las pruebas de «estado-ia»
+const monitor = crearMonitorIA();
+const registrar = (info: Record<string, unknown>) => {
+  console.log("[ia]", JSON.stringify(info));
+  if (info?.proveedor && "modelo" in info) {
+    const id = idProveedor({ nombre: info.proveedor, modelo: info.modelo });
+    monitor.anotar(id, info.error ? { ok: false, estado: info.estado, mensaje: info.error } : { ok: true });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Estado de las IA para la portada. Prueba cada IA como mucho una vez cada 2 min.
+const pruebasEnCurso = new Map<string, Promise<void>>();
+async function estadoIA() {
+  await Promise.all(PROVEEDORES.map((p) => {
+    const id = idProveedor(p);
+    if (!p.clave) { monitor.anotar(id, { sinClave: true }); return; }
+    if (monitor.reciente(id)) return;
+    if (!pruebasEnCurso.has(id)) {
+      pruebasEnCurso.set(id, sondearProveedor(p).then((r) => monitor.anotar(id, r)).finally(() => pruebasEnCurso.delete(id)));
+    }
+    return pruebasEnCurso.get(id);
+  }));
+  return { estado: 200, cuerpo: { ias: monitor.resumen(PROVEEDORES) } };
+}
 
 // ---------------------------------------------------------------------------
 function cabeceras(origen: string | null) {
@@ -222,7 +246,7 @@ Deno.serve(async (req) => {
 
   try {
     const acciones: Record<string, (b: Record<string, unknown>) => Promise<{ estado: number; cuerpo: unknown }>> = {
-      "crear-personaje": crearPersonaje, responder, decidir,
+      "crear-personaje": crearPersonaje, responder, decidir, "estado-ia": estadoIA,
     };
     const accion = acciones[cuerpo.accion as string];
     if (!accion) return json({ error: "accion", mensaje: "Acción desconocida" }, 400, origen);

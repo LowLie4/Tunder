@@ -29,6 +29,45 @@ let miAvatar = localStorage.getItem("pc_avatar") || AVATARES[Math.floor(Math.ran
 $("nombre").value = localStorage.getItem("pc_nombre") || "";
 $("version").textContent = `v${VERSION}`;
 
+// --- Estado de las IA en la portada -----------------------------------------
+const TEXTO_ESTADO_IA = { ok: "disponible", limitado: "con límite o saturada", caido: "no disponible", "sin-clave": "sin clave", desconocido: "sin comprobar" };
+
+async function pintarEstadoIA() {
+  const fila = $("ias-fila"), detalle = $("ias-detalle");
+  let ias;
+  try {
+    ias = await api.estadoIA();
+  } catch (e) {
+    fila.innerHTML = '<span class="ia"><i class="punto caido"></i>servidor del juego</span>';
+    detalle.textContent = `No se puede consultar el estado: ${explicarFalloRed(e)}`;
+    return;
+  }
+  fila.innerHTML = "";
+  detalle.innerHTML = "";
+  for (const ia of ias) {
+    const s = document.createElement("span");
+    s.className = "ia";
+    s.innerHTML = '<i class="punto"></i><span></span>';
+    s.querySelector("i").classList.add(ia.estado);
+    s.querySelector("span").textContent = ia.nombre;
+    s.title = `${ia.nombre}: ${ia.detalle}`;
+    fila.appendChild(s);
+    const d = document.createElement("div");
+    d.textContent = `${ia.nombre}: ${ia.estado === "ok" ? "disponible" : ia.detalle}` +
+      (ia.hace_s != null ? ` · hace ${ia.hace_s < 60 ? `${ia.hace_s} s` : `${Math.round(ia.hace_s / 60)} min`}` : "");
+    detalle.appendChild(d);
+  }
+  $("estado-ias").setAttribute("aria-label", "Estado de las IA: " + ias.map((i) => `${i.nombre} ${TEXTO_ESTADO_IA[i.estado] ?? i.estado}`).join(", "));
+}
+$("estado-ias").onclick = () => {
+  const abierto = $("ias-detalle").hidden;
+  $("ias-detalle").hidden = !abierto;
+  $("estado-ias").setAttribute("aria-expanded", String(abierto));
+};
+pintarEstadoIA();
+// Mientras se está en la portada, se refresca cada 2 minutos
+setInterval(() => { if (document.querySelector("#p-inicio.activa") && !document.hidden) pintarEstadoIA(); }, 120_000);
+
 // El nombre de ESTA pestaña va en sessionStorage; localStorage solo rellena el campo la próxima vez.
 const yo = () => ({ player_id: playerId, nombre: sessionStorage.getItem("pc_nombre") || localStorage.getItem("pc_nombre") || "Anónimo", avatar: sessionStorage.getItem("pc_avatar") || miAvatar });
 

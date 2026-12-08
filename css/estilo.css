@@ -246,3 +246,15 @@ img.sin-foto + .foto-reserva { display: grid; }
 
 /* Explicación del fallo de la IA, en pequeño debajo del mensaje */
 .aviso-ia { display: block; margin-top: 4px; font-size: 11px; line-height: 1.3; opacity: .65; font-style: italic; }
+
+/* Estado de las IA (portada) */
+.estado-ias { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px auto 0; padding: 6px 10px; border: none; background: none; font: inherit; font-size: 11px; color: var(--suave); cursor: pointer; }
+.estado-ias .ias-fila { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+.estado-ias .ia { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.estado-ias .punto { width: 7px; height: 7px; border-radius: 50%; background: #c9c3d1; display: inline-block; }
+.estado-ias .punto.ok { background: #2bd47d; box-shadow: 0 0 0 2px #2bd47d33; }
+.estado-ias .punto.limitado { background: #f5a524; box-shadow: 0 0 0 2px #f5a52433; }
+.estado-ias .punto.caido { background: #ef4d5a; box-shadow: 0 0 0 2px #ef4d5a33; }
+.estado-ias .punto.sin-clave, .estado-ias .punto.desconocido { background: #c9c3d1; }
+.estado-ias .ias-detalle { display: flex; flex-direction: column; gap: 2px; text-align: center; max-width: 320px; line-height: 1.35; }
+.estado-ias .ias-cargando { font-style: italic; }

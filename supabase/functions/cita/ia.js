@@ -114,6 +114,34 @@ export async function llamarGemini({ clave, modelo = MODELO_GEMINI, system, mens
 }
 
 /**
+ * Prueba mínima para saber si una IA está disponible (unos pocos tokens).
+ * Cualquier 200 cuenta como disponible aunque la respuesta venga cortada.
+ * Devuelve { ok: true } o { ok: false, estado, mensaje }.
+ */
+export async function sondearProveedor({ nombre, clave, modelo }, fetchFn = fetch) {
+  try {
+    const resp = nombre === "gemini"
+      ? await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": clave },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "di ok" }] }], generationConfig: { maxOutputTokens: 16 } }),
+      })
+      : await fetchFn("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${clave}` },
+        body: JSON.stringify({
+          model: modelo, messages: [{ role: "user", content: "di ok" }], max_completion_tokens: 16,
+          ...(/gpt-oss/.test(modelo) ? { reasoning_effort: "low" } : {}),
+        }),
+      });
+    if (resp.ok) return { ok: true };
+    return { ok: false, estado: resp.status, mensaje: (await resp.text()).slice(0, 300) };
+  } catch (e) {
+    return { ok: false, estado: 0, mensaje: String(e?.message ?? e) };
+  }
+}
+
+/**
  * Prueba los proveedores en orden. Si uno falla (error HTTP, red, JSON roto o
  * validación), pasa al siguiente. `validar` recibe el JSON y devuelve el valor final o lanza.
  * proveedores: [{ nombre: "groq"|"gemini", clave, modelo }]
@@ -136,7 +164,7 @@ export async function generarJSON({ proveedores, validar, fetchFn = fetch, regis
         // `ia`: qué proveedor y modelo ha contestado
         return { valor: validar(r.json), proveedor: r.proveedor, ia: `${r.proveedor}/${r.modelo ?? p.modelo ?? "?"}` };
       } catch (e) {
-        registrar({ proveedor: p.nombre, modelo: p.modelo, error: e.message, intento });
+        registrar({ proveedor: p.nombre, modelo: p.modelo, error: e.message, estado: e.estado ?? 0, intento });
         const espera = e.esperaMs ?? (e.estado === 429 || e.estado === 503 ? 3000 : null);
         if (espera != null && intento < 2 && espera + 500 <= presupuesto) {
           presupuesto -= espera + 500;

@@ -453,6 +453,47 @@ export function explicarErrorInterno(e) {
   return "error interno de la función";
 }
 
+// ---------------------------------------------------------------------------
+// Estado de las IA para la portada (punto verde / ámbar / rojo)
+// ---------------------------------------------------------------------------
+export const ESTADO_IA_TTL_MS = 2 * 60_000; // como mucho una prueba por IA cada 2 minutos
+
+/** Id y nombre corto de un proveedor: «groq/openai/gpt-oss-120b» → «Groq 120b». */
+export const idProveedor = (p) => `${p.nombre}/${p.modelo ?? ""}`;
+export function nombreCorto(p) {
+  const base = NOMBRE_PROVEEDOR[p.nombre] ?? p.nombre;
+  if (p.nombre !== "groq") return base;
+  return `${base} ${String(p.modelo ?? "").split("/").pop().replace(/^gpt-oss-/, "")}`.trim();
+}
+
+/** ok → verde; límite o saturación (se arregla solo) → ámbar; lo demás → rojo. */
+export function clasificarResultado(r) {
+  if (!r) return { estado: "desconocido", detalle: "sin comprobar" };
+  if (r.sinClave) return { estado: "sin-clave", detalle: "no hay clave configurada en Supabase" };
+  if (r.ok) return { estado: "ok", detalle: "disponible" };
+  const m = String(r.mensaje ?? "").toLowerCase();
+  const limitado = r.estado === 429 || r.estado === 503 || m.includes("rate limit") || m.includes("overloaded");
+  return { estado: limitado ? "limitado" : "caido", detalle: causaFallo(r) };
+}
+
+/**
+ * Memoria del último resultado de cada IA (de las pruebas y de las partidas reales).
+ * Vive en la instancia de la función: si se reinicia, se vuelve a comprobar.
+ */
+export function crearMonitorIA(ttlMs = ESTADO_IA_TTL_MS) {
+  const ultimos = new Map(); // id → { resultado, en }
+  return {
+    anotar(id, resultado, ahora = Date.now()) { ultimos.set(id, { resultado, en: ahora }); },
+    reciente(id, ahora = Date.now()) { const u = ultimos.get(id); return Boolean(u && ahora - u.en < ttlMs); },
+    resumen(proveedores, ahora = Date.now()) {
+      return proveedores.map((p) => {
+        const u = ultimos.get(idProveedor(p));
+        return { id: idProveedor(p), nombre: nombreCorto(p), ...clasificarResultado(u?.resultado), hace_s: u ? Math.round((ahora - u.en) / 1000) : null };
+      });
+    },
+  };
+}
+
 export const AVISOS_LIMITE = {
   POR_MINUTO: `límite del juego: más de ${LIMITES.MENSAJES_POR_MINUTO} mensajes por minuto`,
   POR_JUGADOR: `límite del juego: ya te ha contestado ${LIMITES.RESPUESTAS_POR_JUGADOR} veces en esta cita`,

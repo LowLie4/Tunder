@@ -16,7 +16,7 @@ Juego de navegador multijugador: varios jugadores chatean **cada uno por separad
 ## IA del personaje
 - Proveedores con plan gratuito: **Groq** (principal, dos modelos) y **Google Gemini** (reserva). Modelos en constantes / variables de entorno (`MODELO_GROQ`, `MODELO_GROQ_RESERVA`, `MODELO_GEMINI`). Groq limita tokens por minuto y por modelo: la decisión final espera y reintenta los 429.
 - **Las claves NUNCA van en el navegador ni en el repositorio.** Solo como secretos de Supabase (`supabase secrets set GROQ_API_KEY=... GEMINI_API_KEY=...`).
-- Todas las llamadas pasan por la Supabase Edge Function `supabase/functions/cita/` (acciones `crear-personaje`, `responder`, `decidir`).
+- Todas las llamadas pasan por la Supabase Edge Function `supabase/functions/cita/` (acciones `crear-personaje`, `responder`, `decidir`, `estado-ia`).
 - La ficha secreta del personaje vive en la tabla `citas_sesiones`; el cliente solo recibe `session_id` y datos públicos hasta la revelación.
 - El servidor valida siempre el JSON de la IA antes de devolverlo. Los errores de la IA se convierten en un mensaje amable del personaje.
 - Tono: «suave», «picante» (dobles sentidos, palabrotas, *roasts*) o «fuego» (humor sexual adulto, insinuaciones muy directas). **Nunca contenido sexual explícito ni gráfico** en ningún nivel. Personaje siempre adulto (21–35).

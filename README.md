@@ -25,6 +25,7 @@ También puedes **jugar en solitario** sin crear sala.
 - **Marcador**: cada ronda sumas tu puntuación (0-100) + 50 si te elige + 30 si cumples el objetivo. El total se ve en la sala (👑 para quien va primero) y se mantiene entre revanchas.
 - **Fallos de la IA**: si Groq y Gemini fallan, el personaje dice algo tipo «se me ha ido la cobertura» y debajo, en pequeño, sale la causa por proveedor (clave no válida, límite gratuito agotado, modelo no disponible, servicio caído, filtro de contenido…). Nunca se muestra el texto crudo del proveedor. Los errores internos de la función también explican la causa (p. ej. «falta ejecutar la migración del tono fuego»).
 - **Qué IA ha contestado**: al final, en «Ver su ficha secreta», salen el proveedor y el modelo que han respondido en tu chat (con cuántos mensajes) y el que decidió.
+- **Estado de las IA**: en la portada, abajo, un puntito por IA (verde disponible, ámbar con límite o saturada, rojo caída o mal configurada, gris sin datos). Tocándolo se ve el motivo. El servidor prueba cada IA como mucho cada 2 minutos (acción `estado-ia`).
 - **Sonidos**: sintetizados en el navegador (mensajes, match, cuenta atrás, pausa, revelación). Se silencian con el botón del altavoz.
 
 ### Multijugador
